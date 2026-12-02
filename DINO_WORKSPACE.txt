@@ -1,0 +1,87 @@
+Part 2: DINOv2 teacher / cluster-gated TurtleBot3 lane perception
+
+This is a ROS 2 Humble source workspace. AutoRace controller/camera packages
+remain in the companion repository:
+  https://github.com/komaldm/Ros2-AutoRace-Lane-Follower
+
+Layout
+  src/dinov2_model/dinov2_model/  Deployed feature extraction, teacher head,
+      gate, masks, lane geometry, frame buffering, presentation and metrics
+  src/dinov2_model/models/       Frozen backbone, teacher/baseline heads,
+      cluster centers, parameter metadata and SHA256 provenance
+  src/dinov2_model/config/       Deployment parameters and baseline profile
+  src/dinov2_model/launch/       Perception and presentation launches
+  src/dinov2_model/tools/        Camera setup, timing, recording and evaluation
+  src/dinov2_model/test/         Tests and small regression fixtures
+  research/experiment2/src/      Original clustering, pseudo-mask generation,
+      teacher training, augmentation, evaluation and extraction utilities
+  scripts/                      Portable build, perception, viewer and recording
+  config/runtime.env            Default Python path; supports DINO_PYTHON override
+
+No generated outputs/results, predicted-mask datasets, training logs, previews,
+HTML reports, evaluation plots, videos, recordings, build/install trees or backup
+folders are committed. Model artifacts needed for inference ARE included.
+Small test fixtures are retained as source assets. Dataset frames and hand-labeled
+ground-truth data are not bundled in the supplied experiment; bring your own
+matching dataset to rerun training or ground-truth evaluation.
+
+Model: DINOv2-small, 12 blocks, teacher head and cluster gate 4. The deployed head,
+backbone, ROI, segmentation and controller interfaces match the working source.
+The baseline head is available through head_profile:=baseline. Runtime generates
+no motion commands. Existing /dinov3/... visualization names are compatibility
+interfaces; this package runs the Part 2 DINOv2 model.
+
+Build from repository root:
+  bash scripts/build.sh
+
+Python environment (ROS Humble/Ubuntu 22.04; system ROS/OpenCV/NumPy are needed):
+  python3 -m venv --system-site-packages .venv-dinov2
+  .venv-dinov2/bin/python -m pip install -r src/dinov2_model/requirements-hardware.txt
+Then install the appropriate PyTorch build. For the original CUDA environment:
+  .venv-dinov2/bin/python -m pip install -r src/dinov2_model/requirements-gpu.txt
+For CPU-only execution, install the matching CPU PyTorch build instead. The
+historical requirement files do not install ROS packages; install declared ROS
+package dependencies separately. Training dependencies are listed under research/.
+To reuse an existing compatible environment:
+  export DINO_PYTHON=/absolute/path/to/your/environment/bin/python
+
+With camera/rectification publishing /camera/image_rect/compressed:
+  bash scripts/perception.sh
+For the previously tested accelerated configuration:
+  bash scripts/perception.sh device:=cuda use_amp:=false use_cuda_graph:=true
+For reverse track direction add yellow_side:=right; normal direction is left.
+
+In separate terminals:
+  bash scripts/presentation.sh
+  bash scripts/view.sh
+Optional read-only live recording:
+  bash scripts/record.sh --lighting normal --live-plot --interactive-lap --stop-at-finish --seconds 120
+Recording recreates ignored output directories. See src/dinov2_model/docs/live_evaluation.txt
+for PNG plots, metrics tables, manual lap markers and interpretation. Historical
+package README sections are development notes; the separate presentation.launch.py
+is the current supported presentation workflow.
+
+Primary outputs:
+  /detect/lane                         Float64 center on a 0..1000 image scale
+  /dinov3/lane_geometry                Source-stamped geometry/validity JSON
+  /dinov3/status                       Perception rates, timing and diagnostics
+  /dinov3/image_presentation/compressed Three-panel display (separate viewer)
+  /dinov3/image_lane_center/compressed Legacy engineering overlay
+  /dinov3/image_segmentation/compressed Native segmentation display
+  /dinov3/yellow_mask/compressed        Yellow binary mask
+  /dinov3/white_mask/compressed         White binary mask
+
+The companion AutoRace workspace consumes lane output and controls the robot.
+Only one perception publisher and one controller should be active at a time.
+Do not launch a driving controller as part of model/unit checks.
+
+Training entry points are research/experiment2/src/train_head.py and
+train_head_gate.py, with teacher_masks.py and teacher_to_patches.py for pseudo
+labels. main.py is the original IDE scaffold, not the deployment entry point.
+Use each script's --help for its frame/mask/ground-truth input and output paths.
+Generated research data is intentionally ignored; canonical inference assets are
+under src/dinov2_model/models/ and can be passed explicitly as --head/--kmeans.
+
+Licenses: retain src/dinov2_model/NOTICE, LICENSE-MIT and LICENSE-APACHE, and the
+original backbone model card. Uncalibrated image errors and timestamp ages are
+not physical ground-truth tracking accuracy or measured motor response.

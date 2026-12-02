@@ -1,0 +1,4 @@
+# Keep the current ROI and white refinement, but restore the previous patch-shaped masks.
+/**/dinov2_model:
+  ros__parameters:
+    mask_interpolation: nearest

@@ -1,0 +1,6 @@
+# Reference file for camera_ros on the ROBOT, not a DINO parameter file.
+# Camera defaults still choose the original dimensions, calibration and JPEG quality.
+camera:
+  ros__parameters:
+    format: RGB888
+    FrameDurationLimits: [50000, 50000]

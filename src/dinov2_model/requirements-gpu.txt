@@ -1,0 +1,4 @@
+# Install inside .venv-dinov2-gpu with system-site-packages, not system Python.
+# Same PyTorch version as the CPU runtime; CUDA variant from official index.
+--index-url https://download.pytorch.org/whl/cu128
+torch==2.7.0+cu128

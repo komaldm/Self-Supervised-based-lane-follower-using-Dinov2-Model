@@ -1,0 +1,7 @@
+{
+  "model": "facebook/dinov2-small",
+  "roi_top": 0.4,
+  "width": 560,
+  "k": 8,
+  "frames": "dataset/train"
+}

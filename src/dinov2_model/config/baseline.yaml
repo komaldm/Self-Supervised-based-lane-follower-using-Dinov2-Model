@@ -1,0 +1,6 @@
+# Optional second head from the same experiment; selected with head_profile:=baseline.
+/**/dinov2_model:
+  ros__parameters:
+    head: models/head/head.pt
+    head_sha256: 060ef7a525b1819f88f7af7c4f73ec6407c65fecf8ce512533482f3ce8156ad6
+    model_label: DINOv2 baseline

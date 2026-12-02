@@ -1,0 +1,56 @@
+/**/dinov2_model:
+  ros__parameters:
+    use_sim_time: false
+    image_topic: /camera/image_rect/compressed
+    compressed: true
+    head: models/head_teacher/head.pt
+    head_sha256: 9fa63de9fcc91fd8153ffa094c0e16b159583d3e8d0bebfcc27a283cbc2f2532
+    model_label: DINOv2 teacher
+    backbone_path: models/dinov2-small
+    cpu_threads: 4
+    every_n: 1
+
+    # Smaller vertical geometry ROI: keep the lower 45%, with full image width.
+    # The head's training crop (roi_top=0.4, width=560) stays in the checkpoint.
+    yellow_side: left  # right for inverse direction; launch argument overrides this value.
+    roi_y_start: 0.55
+    roi_x_start: 0.0
+    roi_x_end: 1.0
+    minimum_lane_component_size: 0
+    minimum_reliable_rows: 8
+    minimum_row_pixels: 3
+    lookahead_y_fraction: 0.80
+    single_boundary_offset: 280.0
+    # Reuse only recent measured width with a currently detected single boundary.
+    track_single_boundary_width: true
+    # Same-frame curve interpolation only; semantic masks and gate 4 stay unchanged.
+    # Scales to <=30 missing rows and 10px fit residual at 800x600. Zero disables it.
+    maximum_boundary_gap: 24.0
+    boundary_gap_fit_error: 8.0
+
+    # The experiment supplies matching centers; cluster 4 is the line gate.
+    # Set gate_kmeans to "" to compare without this optional gate.
+    gate_kmeans: models/dino
+    gate_cluster: 4
+    temporal: 0.0
+    close: 3
+    min_patches: 3
+    purity: 0.65
+    top_cut: 0.0
+    # White-only refinement; keep cleanup inside gate 4 and confident model support.
+    white_refine: true
+    white_min_probability: 0.55
+    white_min_margin: 0.10
+    white_close: 1
+    # Interpolate class scores to native pixels before argmax; nearest restores patch blocks.
+    mask_interpolation: bilinear
+    # Keep connections already present in the cleaned, gated patch mask.
+    preserve_mask_connectivity: true
+
+    publish_debug_images: true
+    publish_masks: true
+    lazy_debug_images: true
+    publish_legacy_topics: false
+    maximum_source_age: 2.0
+    inference_rate_limit: 0.0
+    diagnostics_period: 2.0

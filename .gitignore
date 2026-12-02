@@ -1,0 +1,30 @@
+# Regenerated ROS/Python workspace state
+/build/
+/install/
+/log/
+/logs/
+/backups/
+.venv*/
+**/__pycache__/
+**/.pytest_cache/
+**/.cache/
+*.py[cod]
+.coverage
+# Experiment output, previews, predictions, reports and recordings
+**/output/
+**/outputs/
+**/result/
+**/results/
+**/validation/
+**/preview/
+**/previews/
+**/recordings/
+**/plots/
+/presentation/
+/evidence/
+/research/experiment2/data/
+train_log.json
+# Local credentials
+/.env
+/.env.*
+!/.env.example

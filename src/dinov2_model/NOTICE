@@ -1,0 +1,11 @@
+The head architecture and DINOv2 preprocessing originate in the user's
+Turtlebot3_part2 experiment and the supplied lane_dino package (MIT).
+
+lane_geometry.py and visualization.py are independent copies adapted from the
+first experiment's dinov3_model package (Apache-2.0); LICENSE-APACHE is included.
+dinov2_model does not import, depend on, or modify that package.
+
+The bundled facebook/dinov2-small backbone is distributed under Apache-2.0.
+Its original model card is models/dinov2-small/README.md. Its repository revision
+and file hashes are in models/dinov2-small/provenance.json.
+The original model and experiment source files remain in their original folders.

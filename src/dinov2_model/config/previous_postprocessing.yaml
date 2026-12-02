@@ -1,0 +1,8 @@
+# Optional rollback to the previously tested mask cleanup and full-width lower-52% ROI.
+/**/dinov2_model:
+  ros__parameters:
+    white_refine: false
+    mask_interpolation: nearest
+    roi_y_start: 0.48
+    roi_x_start: 0.0
+    roi_x_end: 1.0

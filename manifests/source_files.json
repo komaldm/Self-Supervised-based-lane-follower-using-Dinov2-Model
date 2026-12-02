@@ -1,0 +1,562 @@
+[
+  {
+    "path": "README.md",
+    "bytes": 685,
+    "sha256": "79e3e1eb6b4938fd55c7112355ec7fae681aaeaf82787164496071a05446fedb"
+  },
+  {
+    "path": "DINO_WORKSPACE.txt",
+    "bytes": 5112,
+    "sha256": "88348aa515bd9d25a7010f928d6b3d0e86c7a2b4f8aab7a431051bafd5b0e7ec"
+  },
+  {
+    "path": ".gitignore",
+    "bytes": 451,
+    "sha256": "3ee7fe24d340acbd4a9cd1aa9c025a9fd9e6bdaa8e653757c6bb6547e3e17a34"
+  },
+  {
+    "path": "src/dinov2_model/README.md",
+    "bytes": 48603,
+    "sha256": "af9ba763bd030e063985d74c397a6651c03f7b94f7958373ee71dd3d932c6c1c"
+  },
+  {
+    "path": "src/dinov2_model/requirements-gpu.txt",
+    "bytes": 227,
+    "sha256": "1c52dd522f1a362d3138a5475e7d966bd2d82dd137587f2e3f9c879619b2b503"
+  },
+  {
+    "path": "src/dinov2_model/setup.cfg",
+    "bytes": 93,
+    "sha256": "95bbda54e9576ff299cffe6b358d6f815456dd2d8bcf50e2a1da0c6e9c9bf641"
+  },
+  {
+    "path": "src/dinov2_model/LICENSE-APACHE",
+    "bytes": 11358,
+    "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+  },
+  {
+    "path": "src/dinov2_model/setup.py",
+    "bytes": 1214,
+    "sha256": "57e42fb4e03ea0335f808e98bc887d91cfa8bce565b97985eba82d2653019e82"
+  },
+  {
+    "path": "src/dinov2_model/package.xml",
+    "bytes": 1088,
+    "sha256": "8cc44a7397e9bdda6710aba23acfd5abf5bc988746edf09aa3219fd9866313df"
+  },
+  {
+    "path": "src/dinov2_model/LICENSE-MIT",
+    "bytes": 1094,
+    "sha256": "af127ac6daff417273ebacf0cf9a3f0f9a08cdd7c2321c7ab133c4493c416a6c"
+  },
+  {
+    "path": "src/dinov2_model/requirements-hardware.txt",
+    "bytes": 116,
+    "sha256": "adddaa89fd8712addc62a41229d43dabc07ba21fcb66f950e56fa75c8d8de3e8"
+  },
+  {
+    "path": "src/dinov2_model/NOTICE",
+    "bytes": 667,
+    "sha256": "fa47952f5c19d79b50ac34b9047cebbb713e22d5c4338530c30a6e8bcc619520"
+  },
+  {
+    "path": "src/dinov2_model/models/provenance.json",
+    "bytes": 997,
+    "sha256": "b110b34c595f6858bc335974abc57b40348cf3ce838edda860b5ae0ad7068f5f"
+  },
+  {
+    "path": "src/dinov2_model/models/head/head.pt",
+    "bytes": 1389977,
+    "sha256": "060ef7a525b1819f88f7af7c4f73ec6407c65fecf8ce512533482f3ce8156ad6"
+  },
+  {
+    "path": "src/dinov2_model/models/dino/kmeans.npz",
+    "bytes": 12556,
+    "sha256": "1e15dc7df4b39a60ff24072b84bb5097d92e46d97e42f9fe11a75e2b46e74f62"
+  },
+  {
+    "path": "src/dinov2_model/models/dino/run.json",
+    "bytes": 111,
+    "sha256": "602691da9ec601ca6e435d2c30d4c63759dc936c1a0b60bb977f73acd3b37691"
+  },
+  {
+    "path": "src/dinov2_model/models/head_teacher/head.pt",
+    "bytes": 1389977,
+    "sha256": "9fa63de9fcc91fd8153ffa094c0e16b159583d3e8d0bebfcc27a283cbc2f2532"
+  },
+  {
+    "path": "src/dinov2_model/models/dinov2-small/README.md",
+    "bytes": 3033,
+    "sha256": "4c20dca454a8e5c670e8de5c7e6040f512aeca5438516f7623eedc4e3b00599c"
+  },
+  {
+    "path": "src/dinov2_model/models/dinov2-small/config.json",
+    "bytes": 547,
+    "sha256": "1809f83e3bdb1609a501a610ad4a742f4fd8ae44d72ca4aa0df52d1f2ac8628d"
+  },
+  {
+    "path": "src/dinov2_model/models/dinov2-small/model.safetensors",
+    "bytes": 88249960,
+    "sha256": "ae1e99fcefd534ed978cdeb8326f08030c96e28b7a81ffcbc98a857c84d14be1"
+  },
+  {
+    "path": "src/dinov2_model/models/dinov2-small/provenance.json",
+    "bytes": 385,
+    "sha256": "20038d462d3a809e46ce974d743eeec340e61d04dc17794d9dd0b354cf3cc73e"
+  },
+  {
+    "path": "src/dinov2_model/docs/live_evaluation.txt",
+    "bytes": 6045,
+    "sha256": "d32f121b53691e7ccc730028bbd3648e85bc19a93a946f42134d7620add91471"
+  },
+  {
+    "path": "src/dinov2_model/dinov2_model/frame_buffer.py",
+    "bytes": 2088,
+    "sha256": "0704b5e21dc1620b11bb575d01d8c6b663d2f77c90d7f2cc8bd9a909011e7647"
+  },
+  {
+    "path": "src/dinov2_model/dinov2_model/evaluation_plots.py",
+    "bytes": 20427,
+    "sha256": "0d0720e7eec2ec38b2948b5a78608ebdb14459f2e4691cbaa0ad7e056cd49504"
+  },
+  {
+    "path": "src/dinov2_model/dinov2_model/presentation_node.py",
+    "bytes": 8752,
+    "sha256": "77f8b58bb6d9914fe3a480527e8f5a92bfd570d993d3d5efc129044722bf2fcf"
+  },
+  {
+    "path": "src/dinov2_model/dinov2_model/presentation_view.py",
+    "bytes": 6488,
+    "sha256": "0d3d144fdb97a7fd921da4929b15027ffffc3e4f9b009919b2c97d80effcf95c"
+  },
+  {
+    "path": "src/dinov2_model/dinov2_model/lane_observation.py",
+    "bytes": 3408,
+    "sha256": "c400d9756f47de9d6d8926856ad3970a43e6715151ea02bc18dda752ef9606cc"
+  },
+  {
+    "path": "src/dinov2_model/dinov2_model/presentation_metrics.py",
+    "bytes": 11495,
+    "sha256": "8b55450d5b95e930fe9bb0cc3d9804088e8e225b125bfffad837ba6f0b9c0afb"
+  },
+  {
+    "path": "src/dinov2_model/dinov2_model/compatibility.py",
+    "bytes": 2687,
+    "sha256": "0a2b1d20b0b786a5306ad984e9753b9bdedd5ec8dbd0fe19480a6409902f33da"
+  },
+  {
+    "path": "src/dinov2_model/dinov2_model/lane_width_memory.py",
+    "bytes": 4217,
+    "sha256": "fcc0ada373954ab09788863d0c6a4bc6987d9c6951a60485b78cd38187a53fef"
+  },
+  {
+    "path": "src/dinov2_model/dinov2_model/mask_reconstruction.py",
+    "bytes": 5047,
+    "sha256": "5072e3d15342cbbe0bdd3b8cb6d8e05f349be35aef4e16b100d09a74e39e54b1"
+  },
+  {
+    "path": "src/dinov2_model/dinov2_model/lane_common.py",
+    "bytes": 11202,
+    "sha256": "2472111eb5337bd03b85bbabddfaa0cc98d1e66cf01140968ff7459be8bb5e0e"
+  },
+  {
+    "path": "src/dinov2_model/dinov2_model/__init__.py",
+    "bytes": 65,
+    "sha256": "ea9dbdf3f972d602e9d8a607a85a93ee115fee3213ee8b2affa01d53bd2b4e42"
+  },
+  {
+    "path": "src/dinov2_model/dinov2_model/presentation_media.py",
+    "bytes": 3292,
+    "sha256": "632b1ad3117a34810ca793da319ac09ee5c6091f33163f0cdfa775278c7283bc"
+  },
+  {
+    "path": "src/dinov2_model/dinov2_model/lane_node.py",
+    "bytes": 25373,
+    "sha256": "57ed9d750a090d4c3bbb5d84535a92ee97bed63734d29e6d038be0945e5c6aaf"
+  },
+  {
+    "path": "src/dinov2_model/dinov2_model/head_model.py",
+    "bytes": 2342,
+    "sha256": "f39ea5a8295ab1b284579123fc37fa9e0c1931ed38d3edd358f1485eee6b078c"
+  },
+  {
+    "path": "src/dinov2_model/dinov2_model/visualization.py",
+    "bytes": 6534,
+    "sha256": "8f0d4f331b06a28d94c770fc9c65f810f8adb76f76e13c7ac300af6da6b356bb"
+  },
+  {
+    "path": "src/dinov2_model/dinov2_model/lane_geometry.py",
+    "bytes": 10917,
+    "sha256": "e86788a9353e601371d614f525150b4af2b7643873e7f9e3141c40b21ce99ad1"
+  },
+  {
+    "path": "src/dinov2_model/dinov2_model/lane_detector.py",
+    "bytes": 8890,
+    "sha256": "d4a5080e13a1a3b51544b60d6c4ab8d0cd5fd5cb7ebde21e631b1963e8f7c132"
+  },
+  {
+    "path": "src/dinov2_model/test/test_clock_connection.py",
+    "bytes": 1458,
+    "sha256": "e4ec16a8e75b1da74c7da8434feab806e29b22080868f4d725bd0c94cf7db558"
+  },
+  {
+    "path": "src/dinov2_model/test/test_ros_integration.py",
+    "bytes": 11599,
+    "sha256": "8d2ee5c12d8815132addd9eb474f8d938d4c7a1bc125efef5e03c02b7cd0006a"
+  },
+  {
+    "path": "src/dinov2_model/test/test_spatial_gap_geometry.py",
+    "bytes": 7516,
+    "sha256": "3d3c76f4d7959a5c5471a82c45451ef9daeec0d28285f1cec37f7e5c9e274823"
+  },
+  {
+    "path": "src/dinov2_model/test/test_lane_width_memory.py",
+    "bytes": 4251,
+    "sha256": "cf40aaa6037e170dd6c67bce090458e4371506a84b72bc2dc36d483193939794"
+  },
+  {
+    "path": "src/dinov2_model/test/test_presentation_metrics.py",
+    "bytes": 2095,
+    "sha256": "463ba25245221f923645477a535ed9fab889da487cdfc8ae119b76b89c72c7b3"
+  },
+  {
+    "path": "src/dinov2_model/test/test_white_refinement.py",
+    "bytes": 2975,
+    "sha256": "8e3b078c143bde92b3abfb9c69a51da55bd683676fed494fb1386104cc3cd885"
+  },
+  {
+    "path": "src/dinov2_model/test/test_cuda_graph.py",
+    "bytes": 1993,
+    "sha256": "7282e5ec66bae254e35c2b1d75402991216abe7540b1d228bd6506a174f7d733"
+  },
+  {
+    "path": "src/dinov2_model/test/test_center_error_overlay.py",
+    "bytes": 2029,
+    "sha256": "6e8a3f416aec0f8363bb0e0edbc461c2f5ca017bcf748f5debbb1d5735639e8f"
+  },
+  {
+    "path": "src/dinov2_model/test/test_camera_control_helper.py",
+    "bytes": 3371,
+    "sha256": "e7134a0c632f87c1cc0944006a871665bc725d51a3ff23caa89100db91cbf9e6"
+  },
+  {
+    "path": "src/dinov2_model/test/test_mask_reconstruction.py",
+    "bytes": 4000,
+    "sha256": "ee02753b57bc8831f43528f72a68d87ec171b99317ae1d708d51d2269abe34d0"
+  },
+  {
+    "path": "src/dinov2_model/test/test_direction.py",
+    "bytes": 3500,
+    "sha256": "7aa00cecbb5111e49e6a31892947d070a6e3eca7e66205ab6b0eb4275d16d08a"
+  },
+  {
+    "path": "src/dinov2_model/test/test_mask_connectivity.py",
+    "bytes": 3079,
+    "sha256": "fffb22ec218e83ba7953a4e0d5dc95abbf7b319c568ea492c0f86b5e7d45748a"
+  },
+  {
+    "path": "src/dinov2_model/test/test_live_evaluation.py",
+    "bytes": 4644,
+    "sha256": "f111a4654698d1a852173dadfe2526bd145ffcb4c0eb8db6eb261a315d213f26"
+  },
+  {
+    "path": "src/dinov2_model/test/test_async_preview.py",
+    "bytes": 3788,
+    "sha256": "acf959ff790aadbac06064361eac201bf63265e4d455c980bb84662afdc28167"
+  },
+  {
+    "path": "src/dinov2_model/test/test_device_selection.py",
+    "bytes": 1150,
+    "sha256": "335bf0cbf87eefb2c6c1ce5dfde114616e14d46f21cab3490f1c0c5719c70204"
+  },
+  {
+    "path": "src/dinov2_model/test/test_lane_observation.py",
+    "bytes": 2174,
+    "sha256": "524a3bbd59c55965b74faa54d910f7a87b04163ce30a9e0968a4d058063ac36f"
+  },
+  {
+    "path": "src/dinov2_model/test/test_frame_order.py",
+    "bytes": 2697,
+    "sha256": "e023c9c857455a84254d22918480dae55296e2f871a7ac49f2526bbf38a82d08"
+  },
+  {
+    "path": "src/dinov2_model/test/test_camera_resolution.py",
+    "bytes": 3293,
+    "sha256": "00ae68540a29edc2d5af2e245dc5cc8928f3eea53cbe327f088a9e2fd8c8f53f"
+  },
+  {
+    "path": "src/dinov2_model/test/test_hardware.py",
+    "bytes": 10057,
+    "sha256": "dbb02af702ac4a1f491645d4d97cf89baf94728ede0f34cf2d11368f8b206895"
+  },
+  {
+    "path": "src/dinov2_model/test/fixtures/README.md",
+    "bytes": 868,
+    "sha256": "6daabb6cc37f1ba6daae355ec43f27f714252762b4d641484c75b938f1cbc921"
+  },
+  {
+    "path": "src/dinov2_model/test/fixtures/hardware_camera.png",
+    "bytes": 603495,
+    "sha256": "53f75c582b3c94bcf7628ae15bec48650389f528a4d7157e7524bbf02576b019"
+  },
+  {
+    "path": "src/dinov2_model/test/fixtures/curved_gate4_masks.npz",
+    "bytes": 8195,
+    "sha256": "d4348f00a631594f34f30791d03ec0939bd0cfda04bcf55e08306ad8db02bb5e"
+  },
+  {
+    "path": "src/dinov2_model/tools/env.sh",
+    "bytes": 481,
+    "sha256": "6b0d0f3b79b90f1d77ad1ad729cf35032f7e7a4ace2b231d9383b9c869f5db38"
+  },
+  {
+    "path": "src/dinov2_model/tools/check_robot_clock.py",
+    "bytes": 3834,
+    "sha256": "cdb6494c2c01363e6b71a20d870c06830620999e570034906777ae198318fe28"
+  },
+  {
+    "path": "src/dinov2_model/tools/record_presentation.py",
+    "bytes": 11128,
+    "sha256": "23d580d5bb17411e72cc8a010984852590d3d058480e14aede2ddcc2d3f920a4"
+  },
+  {
+    "path": "src/dinov2_model/tools/robot_camera_transport.py",
+    "bytes": 14329,
+    "sha256": "4db41d5eb3a0c38976ece7bd7ba7924ffe73469630db776d4210afde9871e59b"
+  },
+  {
+    "path": "src/dinov2_model/tools/measure_live_latency.py",
+    "bytes": 7013,
+    "sha256": "fa5ef95cfe3b2e552f27269122cf921e7cc203e5bb2751f1ddd6f79a3f4361fa"
+  },
+  {
+    "path": "src/dinov2_model/tools/stop_gpu_preview.py",
+    "bytes": 1763,
+    "sha256": "4e396811bcc87c7c9ec92317df10883826ed3e44eef39c3ac2047d61ef64ea9a"
+  },
+  {
+    "path": "src/dinov2_model/tools/measure_pipeline_latency.py",
+    "bytes": 8779,
+    "sha256": "6554105636658e6db7cdbe409b1c6975a7dec7b32d398769a923f3836f127d7e"
+  },
+  {
+    "path": "src/dinov2_model/tools/build_presentation.py",
+    "bytes": 23085,
+    "sha256": "712447b0d92849a5199d4c26184d697bc005a35a509e04c5b4d1873096686451"
+  },
+  {
+    "path": "src/dinov2_model/tools/connect_robot_camera.sh",
+    "bytes": 2065,
+    "sha256": "f12ed9a6d20a760aca0ea31f40d73570c06641f56fe1d4b5c9867417fba99de3"
+  },
+  {
+    "path": "src/dinov2_model/tools/offline_check.py",
+    "bytes": 4428,
+    "sha256": "9679a3ee8394a231e12475a806034bc94d11e1a980683c2c5956c994a9a2522a"
+  },
+  {
+    "path": "src/dinov2_model/tools/benchmark_devices.py",
+    "bytes": 4905,
+    "sha256": "e2b9ce63dd71ab9a887bed26bd6a25a23820ea07c0567286bb86bc8fe4ce627f"
+  },
+  {
+    "path": "src/dinov2_model/tools/robot_camera_resolution.py",
+    "bytes": 13332,
+    "sha256": "453709457c6b49f78ab25d571f7d8c3d76050009b96ce31b8b9598b7f8d70454"
+  },
+  {
+    "path": "src/dinov2_model/resource/dinov2_model",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "src/dinov2_model/config/baseline.yaml",
+    "bytes": 269,
+    "sha256": "e9dc1caba7003342bd27358ea21548d65609c8d8df8e3ae0bba4ce2907d8e70e"
+  },
+  {
+    "path": "src/dinov2_model/config/patch_masks.yaml",
+    "bytes": 159,
+    "sha256": "67eaade8c56e3c27c1ca1fe0716a6a5cab7a752692c1e0b562d1d71962568f49"
+  },
+  {
+    "path": "src/dinov2_model/config/previous_postprocessing.yaml",
+    "bytes": 243,
+    "sha256": "e0116384db817f4fd7ef27a5473c989928dd55739958ab8cf144bb1b6148d621"
+  },
+  {
+    "path": "src/dinov2_model/config/dinov2_model.yaml",
+    "bytes": 2082,
+    "sha256": "4429a9be7b31c75386c4fa20f5db44700fc9125c57b0fd28fe1875fe8481648e"
+  },
+  {
+    "path": "src/dinov2_model/launch/dinov2_model.launch.py",
+    "bytes": 5928,
+    "sha256": "ec77ead3ddb13779e0446f726c23f7ad673189b6f3ee2a8bc7cc83a45a33cb13"
+  },
+  {
+    "path": "src/dinov2_model/launch/presentation.launch.py",
+    "bytes": 797,
+    "sha256": "def76b76a5f1c1e786e79450380121221d087657413a5ae89a7691a62ac8dce1"
+  },
+  {
+    "path": "config/runtime.env",
+    "bytes": 157,
+    "sha256": "6a18923f9256757530fab36d883f789c531f5dd1d482e381af90b6fbad615e72"
+  },
+  {
+    "path": "config/robot_camera_20fps.yaml",
+    "bytes": 245,
+    "sha256": "0fc15954d82ca3d7c832b1afb2ae7f4847b39d1ad85c72bf5fa139005de0007e"
+  },
+  {
+    "path": "scripts/build.sh",
+    "bytes": 245,
+    "sha256": "39d22c080e2cfd8732f9eeac21106b10c413baadc9aadb9ec75a67c064eae6e1"
+  },
+  {
+    "path": "scripts/env.sh",
+    "bytes": 598,
+    "sha256": "413fdefa2241c67d8f2ae1de0e71a5ad9806e18171da11080fa1e40d3d0f3d6f"
+  },
+  {
+    "path": "scripts/record.sh",
+    "bytes": 174,
+    "sha256": "4d6c6d661dcac9520d64938ca3bfe1bbe6475ec7ccd3f931a9c0f28c50e02733"
+  },
+  {
+    "path": "scripts/presentation.sh",
+    "bytes": 145,
+    "sha256": "de278911a8c003a20d1fa86de8f66bcee0db7b03d92ec0b9edfbb2b50469a03f"
+  },
+  {
+    "path": "scripts/perception.sh",
+    "bytes": 439,
+    "sha256": "1763081b4c48502e0fe2c4ce1669a5715b6ad87dd6e45654baf949bff21bbd1c"
+  },
+  {
+    "path": "scripts/view.sh",
+    "bytes": 174,
+    "sha256": "be6c08eb0c24072f320d674ee9d70494daa4ca56fa89283dd62d789f8ce53e0a"
+  },
+  {
+    "path": "research/COLCON_IGNORE",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "research/experiment2/requirements.txt",
+    "bytes": 68,
+    "sha256": "25d9be5afdd2d671fa0866b9450476fe77b0dbb12558ebb2901086ae80a0d4d9"
+  },
+  {
+    "path": "research/experiment2/main.py",
+    "bytes": 528,
+    "sha256": "dfc31835c0454c385b134a16c45d8d1dabc295285c7e4018654ba09632cdfa11"
+  },
+  {
+    "path": "research/experiment2/src/dino_lines_old.py",
+    "bytes": 11454,
+    "sha256": "c0e9be69d193699c479014dc15a278ad43e00c529ca7dcf36d77a916181f0623"
+  },
+  {
+    "path": "research/experiment2/src/split_dataset.py",
+    "bytes": 3957,
+    "sha256": "10be6da0a45ac908f8252258ebd258e824c55d7617dd3fc0a668d2b1180c76ee"
+  },
+  {
+    "path": "research/experiment2/src/eval_masks.py",
+    "bytes": 5934,
+    "sha256": "61ee02e76756d4f6d275a1b3f9424c952a68fbb0e25e803e94a94cf6cc930ae0"
+  },
+  {
+    "path": "research/experiment2/src/check_gate.py",
+    "bytes": 2198,
+    "sha256": "3bd9cb02125457ba2db5c46cdd400680b0a7a5d3a253590fa0406afc1f2c8486"
+  },
+  {
+    "path": "research/experiment2/src/train_head_gate.py",
+    "bytes": 15349,
+    "sha256": "43055fc800fbd8ed6179cd4f8c00e6a35452f43170c078b16a4c460265343ef9"
+  },
+  {
+    "path": "research/experiment2/src/train_head.py",
+    "bytes": 14088,
+    "sha256": "6cf8ef3f01270526412d5e159dffefe1cca0d745bc70de2aac11dca083d477ec"
+  },
+  {
+    "path": "research/experiment2/src/teacher_to_patches.py",
+    "bytes": 1750,
+    "sha256": "93ebfe163bfea30b12c4342d0938af93f7797a77db23124f62328d3d424f5422"
+  },
+  {
+    "path": "research/experiment2/src/teacher_masks.py",
+    "bytes": 8907,
+    "sha256": "f065c0240c190966408873d1aa808682096224e4e68aa5b5ae3ecf88a30000b1"
+  },
+  {
+    "path": "research/experiment2/src/requirements.txt",
+    "bytes": 43,
+    "sha256": "05fff2582fc7e44292defd5ce88a079646af8ee49b54cb887b387842d0b20f09"
+  },
+  {
+    "path": "research/experiment2/src/label_eval.py",
+    "bytes": 4918,
+    "sha256": "a36d7e4dd79a75ce0a465599c87c2d69f9dcdfa4bbae4dcbc2b79c9397e4d44d"
+  },
+  {
+    "path": "research/experiment2/src/lane_common.py",
+    "bytes": 7229,
+    "sha256": "fd85ef06fb68a7d5c7397d7bd8635dc40705faf7c05d3847c3c0ae64da7e332e"
+  },
+  {
+    "path": "research/experiment2/src/dino_cluster.py",
+    "bytes": 7869,
+    "sha256": "14f0e0c6c2cf561623333dbacc891fcba53098e05092678fb2b9bbeac2a69b01"
+  },
+  {
+    "path": "research/experiment2/src/image_extraction.py",
+    "bytes": 4695,
+    "sha256": "ba0a1522d112d45baee7447e475b08ac276482446a7184ca3ff9640c53311f23"
+  },
+  {
+    "path": "research/experiment2/src/dino_lines.py",
+    "bytes": 12674,
+    "sha256": "e86c5ddb8079521f4945f36d644a319c344b09825c265ee5f6f6830e2ab38921"
+  },
+  {
+    "path": "research/experiment2/src/view_overlay.py",
+    "bytes": 1913,
+    "sha256": "2f5c208a68bc6883c7615a56f21916d9ac6a2f28820f145caf5e8a621e7d146d"
+  },
+  {
+    "path": "research/experiment2/src/lane_detector_gate.py",
+    "bytes": 5296,
+    "sha256": "bbece45abed8ae57db561030061f5588fb64984871daa63d2286ed22d9227d44"
+  },
+  {
+    "path": "research/experiment2/src/lane_node.py",
+    "bytes": 5876,
+    "sha256": "fbb7af4bbb11729728f0c711e1083b5ca9f7192e4c72d7e37339a6ed5b7ff590"
+  },
+  {
+    "path": "research/experiment2/src/lane_node_gate.py",
+    "bytes": 6888,
+    "sha256": "00eaf4aeb08668fab76164707bfabd97cf95ba93417eefb6d6f1cbd9315b6568"
+  },
+  {
+    "path": "research/experiment2/src/extract_frames.py",
+    "bytes": 5128,
+    "sha256": "341e9992eb6e83e41ed79796c601416239af453f28c35ffa167d8d460eacb71d"
+  },
+  {
+    "path": "research/experiment2/src/lane_common_old.py",
+    "bytes": 6914,
+    "sha256": "25a664a29c225483711e5eb76d959285566f5af22c62e88f27c82733ea378b9e"
+  },
+  {
+    "path": "research/experiment2/src/lane_detector.py",
+    "bytes": 2570,
+    "sha256": "1bfe63ab82db7c0343ca8ab556ed9182cfe96af7261d11cb53d4ac13edeff3c6"
+  }
+]

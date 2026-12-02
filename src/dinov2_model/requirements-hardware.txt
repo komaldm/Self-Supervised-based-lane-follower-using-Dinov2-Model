@@ -1,0 +1,3 @@
+# Keep ROS Humble's NumPy/OpenCV and the existing CPU torch 2.7.0 installation.
+transformers==4.57.1
+Pillow==10.4.0

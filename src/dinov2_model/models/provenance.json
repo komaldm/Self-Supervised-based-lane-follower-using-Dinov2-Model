@@ -1,0 +1,17 @@
+{
+  "source": "Turtlebot3_part2/data; official DINOv2 backbone revision in dinov2-small/provenance.json",
+  "sha256": {
+    "head/head.pt": "060ef7a525b1819f88f7af7c4f73ec6407c65fecf8ce512533482f3ce8156ad6",
+    "dino/kmeans.npz": "1e15dc7df4b39a60ff24072b84bb5097d92e46d97e42f9fe11a75e2b46e74f62",
+    "dino/run.json": "602691da9ec601ca6e435d2c30d4c63759dc936c1a0b60bb977f73acd3b37691",
+    "head_teacher/head.pt": "9fa63de9fcc91fd8153ffa094c0e16b159583d3e8d0bebfcc27a283cbc2f2532",
+    "dinov2-small/README.md": "4c20dca454a8e5c670e8de5c7e6040f512aeca5438516f7623eedc4e3b00599c",
+    "dinov2-small/config.json": "1809f83e3bdb1609a501a610ad4a742f4fd8ae44d72ca4aa0df52d1f2ac8628d",
+    "dinov2-small/model.safetensors": "ae1e99fcefd534ed978cdeb8326f08030c96e28b7a81ffcbc98a857c84d14be1",
+    "dinov2-small/provenance.json": "20038d462d3a809e46ce974d743eeec340e61d04dc17794d9dd0b354cf3cc73e"
+  },
+  "omitted_generated_metadata": [
+    "head/train_log.json",
+    "head_teacher/train_log.json"
+  ]
+}

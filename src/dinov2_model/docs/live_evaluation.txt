@@ -1,0 +1,102 @@
+Live presentation and recorded evaluation — 2 December 2026
+
+The presentation viewer is separate from DINO inference and control. It joins
+the camera, lossless masks and published lane geometry by identical source
+image timestamps. It subscribes to masks only while a viewer or recorder is
+watching. It never publishes /detect/lane or /cmd_vel. No model, lane-estimation,
+speed or steering settings were changed for this update.
+
+1. With camera, intrinsic calibration and DINO running, start ONE presentation
+   viewer on the PC if it is not already running:
+
+   source /home/masters/turtlebot3_ws/src/dinov2_model/tools/env.sh
+   ros2 launch dinov2_model presentation.launch.py
+
+   It is already running at the end of this setup session. In another terminal:
+
+   source /home/masters/turtlebot3_ws/src/dinov2_model/tools/env.sh
+   ros2 run rqt_image_view rqt_image_view /dinov3/image_presentation/compressed
+
+   The panels show camera / segmentation / lane tracking, with visible ROI.
+   The compact HUD shows model, detected boundary state, signed image error,
+   fresh commanded speed when available, and actual valid-lane update rate.
+   No hardware/accelerator labels are shown. The dashboard renders at up to
+   5 FPS; this does not change the DINO or control update rates.
+
+2. Record a hardware lap with live plots. Keep your usual controller command
+   in its own terminal. The recorder itself sends NO motion commands:
+
+   source /home/masters/turtlebot3_ws/src/dinov2_model/tools/env.sh
+   python3 /home/masters/turtlebot3_ws/src/dinov2_model/tools/record_presentation.py \
+     --lighting normal --live-plot --interactive-lap --stop-at-finish --seconds 120
+
+   Use normal, dim or bright to match the observed condition. The lighting label
+   is an operator label, not a classifier inferred from image brightness.
+   Press Enter IN THE RECORDER TERMINAL at START and again at FINISH. Markers
+   select the same lap interval for plots and metrics. The second marker ends
+   recording, NOT robot motion; stop your controller separately when required.
+   If you omit --stop-at-finish, recording continues to the time limit.
+   Ctrl+C also exports a partial recording. The plot window stays open after
+   recording unless --close-plot-on-finish is given. Closing the plot window
+   does not stop recording or the robot.
+
+3. Output is printed at recording startup. The default directory is:
+
+   /home/masters/turtlebot3_ws/presentation/recordings/<UTC timestamp>/
+     recording.json              Full samples, metadata, summary and lap marks
+     samples.jsonl               Streamed raw samples, retained if interrupted
+     samples.csv                 Full lossless sample data as CSV/JSON cells
+     timeseries.csv              Flat numeric error/speed/timestamp-age columns
+     live_state.json             Marker/metadata state used by live plot process
+     onboard.mp4                 Recorded three-panel visualization
+     frames/                     Source-stamped presentation frames
+     plots/
+       performance.png           Four-panel recorded overview
+       center_error.png          Signed lookahead and supported near-row errors
+       linear_velocity.png       Commanded and wheel-odometry speed
+       timestamp_age.png         Explicitly labeled timestamp age / timing proxy
+       frame_rates.png           Camera, processed-image and valid-lane rates
+       evaluation_summary.png    Compact slide-sized metrics table
+       evaluation_table.png      Detailed metrics, units and sources
+       evaluation_table.csv      Same detailed table in editable form
+       summary.json              Machine-readable averaged metrics
+
+   The four live plots update in their own process, keeping GUI drawing out of
+   the ROS recorder and the inference worker. No HTML generation is required.
+
+4. Add observations AFTER a run when needed. This re-exports plots/table and
+   saves evaluation_annotation.json; the original recording.json is preserved:
+
+   python3 /home/masters/turtlebot3_ws/src/dinov2_model/tools/record_presentation.py \
+     --export-recording /path/to/recording.json --completion completed --border-contacts 0
+
+   Supply those labels only when observed. Use --completion incomplete for a
+   failed run, or leave both unspecified to show not-labeled / N/A. A missing
+   start or finish marker yields N/A lap time. Never substitute a reported
+   approximate time for an explicitly recorded lap.
+
+5. Re-export an older recording without a live robot or HTML:
+
+   python3 /home/masters/turtlebot3_ws/src/dinov2_model/tools/record_presentation.py \
+     --export-recording /path/to/recording.json
+
+   Both workspaces have the same tools. In the organized workspace substitute
+   /home/masters/autorace_presentation_ws and source scripts/env.sh.
+
+Interpretation for the defense:
+- Error MAE, RMSE, bias, standard deviation, P95 and maximum are IMAGE errors
+  from the published center. They are not calibrated physical cross-track error.
+- Pixel values depend on image resolution. The table also includes normalized
+  errors, where 1000 units spans the image width, for resolution comparisons.
+- Actual camera/processed/valid-lane delivery rates are separate from sampled
+  DINO pipeline compute capacity. The latter includes detector postprocessing.
+- Average command and odometry speeds are time weighted and include stops.
+  Moving-only command speed, command coverage and observed stop time are separate.
+- Timestamp ages retain camera/PC clock and timestamp-conversion errors and
+  exclude motor response. Proxy timing is not labeled true motor latency.
+- Valid-lane coverage is not segmentation accuracy. Physical error and mask
+  IoU/precision/recall are marked Not measured unless ground truth is available.
+- Lap markers, completion and border contacts are manual observations.
+- Current example PNGs in log/autorace_tuning/live_evaluation_20261202 are
+  explicitly labeled stationary software checks or historical recordings.
+  They are not evaluation results from the recent reported 38-second lap.
