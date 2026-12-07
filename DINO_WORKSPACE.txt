@@ -1,7 +1,8 @@
 Part 2: DINOv2 teacher / cluster-gated TurtleBot3 lane perception
 
-This is a ROS 2 Humble source workspace. AutoRace controller/camera packages
-remain in the companion repository:
+This is a ROS 2 Humble source workspace with DINOv2 perception plus the required
+AutoRace mission/controller and camera packages. The companion full AutoRace
+repository is:
   https://github.com/komaldm/Ros2-AutoRace-Lane-Follower
 
 Layout
@@ -15,7 +16,11 @@ Layout
   src/dinov2_model/test/         Tests and small regression fixtures
   research/experiment2/src/      Original clustering, pseudo-mask generation,
       teacher training, augmentation, evaluation and extraction utilities
-  scripts/                      Portable build, perception, viewer and recording
+  src/turtlebot3_autorace/turtlebot3_autorace_mission/
+      Adaptive and original controllers, speed policy, launch/config, tests
+  src/turtlebot3_autorace/turtlebot3_autorace_camera/
+      Camera rectification/calibration source and launch/config
+  scripts/                      Build, camera, perception, control, viewer and recording
   config/runtime.env            Default Python path; supports DINO_PYTHON override
 
 No generated outputs/results, predicted-mask datasets, training logs, previews,
@@ -27,8 +32,8 @@ matching dataset to rerun training or ground-truth evaluation.
 
 Model: DINOv2-small, 12 blocks, teacher head and cluster gate 4. The deployed head,
 backbone, ROI, segmentation and controller interfaces match the working source.
-The baseline head is available through head_profile:=baseline. Runtime generates
-no motion commands. Existing /dinov3/... visualization names are compatibility
+The baseline head is available through head_profile:=baseline. DINO perception generates
+no motion commands; the included controller requires an explicit driving request. Existing /dinov3/... visualization names are compatibility
 interfaces; this package runs the Part 2 DINOv2 model.
 
 Build from repository root:
@@ -71,7 +76,8 @@ Primary outputs:
   /dinov3/yellow_mask/compressed        Yellow binary mask
   /dinov3/white_mask/compressed         White binary mask
 
-The companion AutoRace workspace consumes lane output and controls the robot.
+The included AutoRace mission package consumes lane output and controls the robot.
+The full upstream AutoRace detection/metapackage remains in the companion repo.
 Only one perception publisher and one controller should be active at a time.
 Do not launch a driving controller as part of model/unit checks.
 
@@ -85,3 +91,29 @@ under src/dinov2_model/models/ and can be passed explicitly as --head/--kmeans.
 Licenses: retain src/dinov2_model/NOTICE, LICENSE-MIT and LICENSE-APACHE, and the
 original backbone model card. Uncalibrated image errors and timestamp ages are
 not physical ground-truth tracking accuracy or measured motor response.
+
+Included controller workflow (added December 7, 2026)
+  bash scripts/build.sh               Builds all three ROS packages
+  bash scripts/camera.sh              PC intrinsic camera calibration/rectification
+  bash scripts/perception.sh device:=cuda use_amp:=false use_cuda_graph:=true
+  bash scripts/control.sh             Controller preview; no motor commands
+
+For an operator-requested hardware run, with camera, perception and robot bringup
+ready, the previously used launch settings are:
+  bash scripts/control.sh dry_run:=false cruise_speed:=0.22 turn_speed:=0.22 \
+    single_boundary_speed:=0.22 partial_preview_speed:=0.22 acceleration:=0.40 \
+    straight_hold:=0.15 startup_wait:=0.30 ownership_wait:=0.20
+
+The wrapper defaults to preview. dry_run:=false explicitly requests motor output;
+existing lane freshness, ownership, border and speed guards still apply. The
+controller itself is unchanged from the working source workspace.
+
+Controller entry points:
+  turtlebot3_autorace_mission/control_lane_adaptive.py — ROS adaptive controller
+  turtlebot3_autorace_mission/adaptive_lane.py — pure steering/speed policy
+  launch/control_lane_adaptive.launch.py — adaptive controller launch parameters
+  turtlebot3_autorace_mission/control_lane.py — original AutoRace controller
+  launch/control_lane.launch.py — original controller launch
+
+All paths above are under src/turtlebot3_autorace/turtlebot3_autorace_mission/.
+Build/install trees, validation outputs, logs and recorded results remain ignored.
