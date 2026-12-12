@@ -28,7 +28,6 @@ A self-supervised lane-following system developed and deployed on a physical Tur
   <a href="#discussion">Discussion</a> •
   <a href="#installation">Installation</a> •
   <a href="#running-on-the-robot">Run</a> •
-  <a href="#training-the-head">Training</a> •
   <a href="#limitations">Limitations</a> •
   <a href="#future-work">Future work</a>
 </p>
@@ -41,7 +40,7 @@ A self-supervised lane-following system developed and deployed on a physical Tur
 
 This project builds a complete perception-to-control pipeline for lane following on a **TurtleBot3 Burger**. The front camera is the only sensor. The robot drives around the lab track and stays between a **yellow** and a **white** line, including when the lighting changes.
 
-Part I solved the task with colour thresholds, which are sensitive to lighting. Part II replaces that detector with a frozen DINOv2 vision model that is trained on unlabeled dataset. The hand-labeled dataset (only 26 frames from each folder of the dataset) is used for performance evaluation purpose. The perception node publishes `/detect/lane` on the same 0–1000 scale as Part I, so the original AutoRace controller still accepts it.
+Part I solved the task with colour thresholds, which are sensitive to lighting. Part II replaces that detector with a frozen DINOv2 vision model. Only a small head is trained, on pseudo-labels made from unlabelled frames. 26 hand-labelled frames (two from each of the 13 sessions) are used only for scoring. The perception node publishes `/detect/lane` on the same 0–1000 scale as Part I, so the original AutoRace controller still accepts it.
 
 The system covers the usual stages of a mobile-robot navigation stack:
 
@@ -51,7 +50,7 @@ The system covers the usual stages of a mobile-robot navigation stack:
 | Perception | A frozen DINOv2 backbone and a small head find the yellow and white lines | [Method](#method) |
 | Lane geometry | The line masks become a lane centre line and a lookahead error | [Method](#method) |
 | Control | An adaptive PD controller turns the error into linear and angular velocity on `/cmd_vel` | [Adaptive controller](#adaptive-controller) |
-| Middleware | Separate ROS 2 nodes for perception, control and viewing, connected by topics | [ROS interface](#ros-interface) |
+| Middleware | Separate ROS 2 nodes for perception, control and viewing, connected by topics | [Pipeline](#pipeline) |
 | Safety and timing | Stale-frame checks, speed limits and a preview mode that is on by default | [Adaptive controller](#adaptive-controller) |
 
 
@@ -96,7 +95,7 @@ The two helper packages come from the ROBOTIS [turtlebot3_autorace](https://gith
 | Lighting | Same behaviour with lights on, lights off, dim light and extremely bright light | Lights on and off scored; dim and bright observed |
 | Segmentation F1 (yellow / white) | 0.84 / 0.88 | 26 hand-labelled frames, 2.5 % tolerance |
 | Lane-centre error | 5.3 px mean (0.7 % of image width) | 26 hand-labelled frames |
-| Detector throughput | 28.00 FPS (FP32, RTX A4000) |
+| Detector throughput | 28.00 FPS (FP32, RTX A4000) | Benchmark, separate from the recorded run |
 
 Details and limits are in [Results](#results), [Discussion](#discussion) and [Limitations](#limitations).
 
@@ -121,7 +120,7 @@ The data was recorded with the robot's front camera on the lab's TurtleBot3 Auto
 | Training labels | None. Pseudo-masks come from DINOv2 clusters and colour rules |
 | Evaluation labels | 26 hand-labelled frames, two per session, used only for scoring |
 
-Frames and recordings are not bundled with the repository (see [Training the head](#training-the-head)).
+Frames and recordings are not bundled with the repository.
 
 ---
 
@@ -159,6 +158,8 @@ flowchart TB
     style R2 fill:none,stroke:#8b949e,stroke-dasharray:4 4
     style R3 fill:none,stroke:#8b949e,stroke-dasharray:4 4
 ```
+
+> The `/dinov3/...` topic names are kept for compatibility with earlier work. The package runs the **DINOv2** model.
 
 ---
 
@@ -229,18 +230,6 @@ The results cover segmentation scores on 26 hand-labelled frames, lighting tests
 *Three-panel view from `presentation.launch.py` (normal lighting): camera, segmentation (yellow and white boundary) and lane tracking. The green curve is the estimated lane centre, the dashed line is the image-centre target, and the HUD shows the signed image error, the commanded speed and the valid-lane rate. In this frame the error is +9 px, the command 0.20 m/s and the lane rate 16.4 FPS.*
 
 
-### Live Lane Tracking
-
-![Camera, segmentation and lane tracking panels](assets/lane_tracking_example.jpg)
-
-*Real-time lane tracking under normal lighting conditions, showing three views:*
-
-- **Camera View:** Original image captured by the TurtleBot3 camera.
-- **Lane Segmentation:** Detected yellow and white lane boundaries.
-- **Lane Tracking:** The green curve shows the estimated lane center, while the dashed line represents the image center.
-- **Performance Information:** Displays the lane-center error (+9 pixels), robot speed (0.20 m/s), and lane detection rate (16.4 FPS).
-
-
 ![Hand-labelled evaluation frames](assets/hand_labelled_eval_frames.jpg)
 
 *Hand-labelled evaluation frames from the same sessions (yellow: yellow line, magenta: white line), made with `label_eval.py`. They are used only for scoring, never for training.*
@@ -259,8 +248,6 @@ The trained teacher model (`models/head_teacher`) was evaluated using **26 manua
 | Metric | Definition |
 |---|---|
 | Tolerant precision / recall / F1 | A pixel counts as correct if a pixel of the same colour in the other mask lies within 2.5 % of the image width. Suits thin lines labelled by clicking. |
-| Strict IoU | Overlap divided by union of the two masks. On thin strokes it mostly reflects band width, so it reads low even for a well-placed line. |
-| Dilated IoU | The same IoU after widening both masks by the tolerance. The fairer of the two IoU values. |
 | Swapped | Share of true pixels of one colour that the prediction labels as the other colour. |
 | Lane-centre error | Predicted minus label-derived centre at the lookahead row, in image pixels. This is the quantity the controller consumes. |
 | Lane-state agreement | Whether prediction and labels agree on both lines, yellow only, white only or none. |
@@ -279,16 +266,15 @@ The trained teacher model (`models/head_teacher`) was evaluated using **26 manua
 - **Yellow recall stays at 0.75 once the gate is on.** It is the weakest score (see [Limitations](#limitations)).
 
 
-**Lane-centre error and lane state** (full pipeline):
+**Lane-centre error and lane state**:
 
 | Measure | Value |
 |---|---|
 | Frames with a centre in both prediction and labels | 25 of 26 |
-| Mean absolute centre error | 5.3 px (0.7 % of image width) |
-| Median / 95th percentile / maximum | 3.3 px / 17.4 px / 24.3 px |
+| Mean / maximum absolute centre error | 5.3 px (0.7 % of image width) / 24.3 px |
 | Lane state agrees with the labels | 23 of 26 frames (88.5 %) |
 
-The reference centre comes from the hand labels run through the same geometry code, so the error shows how far mask differences move the centre. It is not an independent measurement of the true lane centre, and it differs from the driving error in the recorded run below, which measures where the robot's lookahead point sat relative to the image centre.
+The reference centre comes from the hand labels run through the same geometry code, so the error shows how far mask differences move the centre. It is not an independent measurement of the true lane centre.
 
 **By lighting and direction** (mean of per-session F1, full pipeline; two frames per session, so differences of a few hundredths are within noise):
 
@@ -320,7 +306,6 @@ The weakest sessions are `circle_lights_on` (yellow F1 0.73), `circle_ground_lig
 | lights_off_inverse | 0.99 | 0.71 | 0.83 | 1.00 | 0.74 | 0.85 |
 | lights_on_inverse | 0.94 | 0.81 | 0.87 | 0.99 | 0.67 | 0.80 |
 
-Session names have the `tb3_autorace_` prefix removed.
 </details>
 
 ### Robustness to lighting
@@ -352,12 +337,13 @@ A 60 s run recorded with `scripts/record.sh`. The recorder is read-only and send
 | Median neural compute rate | 22.1 FPS |
 | Frames with a valid lane | 89.2 % (913 of 1023) |
 | Valid frames by state: both lines / yellow only / white only | 574 / 196 / 143 |
-|  Speed limit | 0.22 m/s |
+| Speed limit | 0.22 m/s |
+## VIDEO HERE
 
 
 ![Centre error, speed and latency over the run](assets/run_normal_lighting_performance.png)
 
-*Top: signed lookahead error, with shading for yellow-only (amber), white-only (blue) and lane-lost (grey) intervals. Middle: commanded and wheel-odometry speed. Bottom: image-to-command latency. For about the first 7.5 s almost no valid lane was found (6 of 114 frames) and the commanded speed stayed near zero. The odometry spike above 1 m/s in the first second is a start-up artefact of the wheel odometry: the controller never commands more than 0.22 m/s.*
+*Top: signed lookahead error, with shading for yellow-only (amber), white-only (blue) and lane-lost (grey) intervals. Middle: commanded and wheel-odometry speed. Bottom: image-to-command latency. The controller was started before the robot was on the track, and the robot was then placed on the line by hand (operator note, not logged). For about the first 7.5 s almost no valid lane was found (6 of 114 frames) and the commanded speed stayed near zero. The robot started driving as soon as the line was visible. The odometry spike above 1 m/s in the first second is a start-up artefact of the wheel odometry: the controller never commands more than 0.22 m/s. The 89.2 % includes the first 7.5 s, while the robot was being placed on the track.*
 
 ---
 
@@ -367,8 +353,8 @@ A 60 s run recorded with `scripts/record.sh`. The recorder is read-only and send
 
 | Strength | Why it matters here | Shown in |
 |---|---|---|
-| No hand labels for training | Clusters of patch features find the line region and colour rules turn it into pseudo-masks, so nobody has to draw masks | [Dataset](#dataset), [Training the head](#training-the-head) |
-| Very small trainable part | Only the head learns: 345,219 parameters, 1.6 % of the 22,056,576 frozen backbone parameters | [Training the head](#training-the-head) |
+| No hand labels for training | Clusters of patch features find the line region and colour rules turn it into pseudo-masks, so nobody has to draw masks | [Dataset](#dataset) |
+| Very small trainable part | Only the head learns: 345,219 parameters, 1.6 % of the 22,056,576 frozen backbone parameters | [Method](#method) |
 | Semantic gate | The k-means cluster separates lane paint from floor and background and removes most false lines | [Segmentation accuracy](#segmentation-accuracy) |
 | High precision | Few false lines reach the geometry, so the lane centre stays stable | [Segmentation accuracy](#segmentation-accuracy) |
 | Consistent behaviour in different lighting | Lights on, lights off, dim light and extremely bright light gave the same behaviour | [Robustness to lighting](#robustness-to-lighting) |
@@ -384,6 +370,14 @@ The head's parameters are counted from `head_model.py` with the checkpoint's hid
 | Thin lines | Masks come from 14 px patches, so part of the yellow line is missed (recall 0.75) |
 | One track, one robot | Settings and the gate cluster were tuned for this setup and need retuning for a new one |
 | Small test set | 26 labelled frames, split within sessions, so scores may be slightly optimistic |
+
+---
+
+## Future work
+
+- **Better thin-line masks.** Refine the 14 px patch masks to raise yellow recall above 0.75.
+- **Supervised comparison.** Train a supervised segmentation network on the same dataset and compare it with the self-supervised head.
+- **Compare with Part I.** Run the classical detector on the same track and measure the difference.
 
 ---
 
@@ -411,21 +405,9 @@ git clone https://github.com/komaldm/Self-Supervised-based-lane-follower-using-D
 cd Self-Supervised-based-lane-follower-using-Dinov2-Model
 ```
 
-**1. Python environment.** It must see the system ROS, OpenCV and NumPy packages:
+**1. Python environment.** Python 3.10 with the system ROS 2 Humble, OpenCV and NumPy packages, plus PyTorch 2.7 (CUDA 12.8), Transformers 4.57.1 and Pillow 10.4.0.
 
-```bash
-python3 -m venv --system-site-packages .venv-dinov2
-.venv-dinov2/bin/python -m pip install -r src/dinov2_model/requirements-hardware.txt
-```
-
-Then install PyTorch with CUDA support:
-
-```bash
-.venv-dinov2/bin/python -m pip install -r src/dinov2_model/requirements-gpu.txt
-```
-```
-
-***2. ROS dependencies.** Install the packages declared in the `package.xml` files (for example `rqt_image_view`, `image_proc`, `image_transport`, `cv_bridge`).
+**2. ROS dependencies.** `rqt_image_view`, `image_proc`, `image_transport` and `cv_bridge`.
 
 **3. Build the ROS packages:**
 
@@ -434,8 +416,6 @@ bash scripts/build.sh
 ```
 
 The model files needed for inference are included in the repository (about 90 MB).
-
----
 
 ## Running on the robot
 
@@ -487,13 +467,7 @@ The code is in `src/turtlebot3_autorace/turtlebot3_autorace_mission/`.
 
 
 ---
-## Future work
 
-- **Better thin-line masks.** Refine the 14 px patch masks to raise yellow recall above 0.75.
-- **Supervised comparison.** Train a supervised segmentation network on the same dataset and compare it with the self-supervised head.
-- **Compare with Part I.** Run the classical detector on the same track and measure the difference.
-
----
 
 ## Licenses and credits
 
