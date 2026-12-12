@@ -95,27 +95,35 @@ The two helper packages come from the ROBOTIS [turtlebot3_autorace](https://gith
 ## How it works
 
 ```mermaid
-flowchart TD
-    A["📷 Camera"] --> B["Rectified image<br/>/camera/image_rect/compressed"]
-    B --> C["Crop top 40 %<br/>resize to 560 px wide"]
-    C --> D["Frozen DINOv2-small<br/>384-d features, 14×14 px patches"]
-    D --> E["Conv head<br/>background / yellow / white"]
-    D --> F["k-means cluster gate<br/>keep cluster 4 only"]
-    E --> G["Gated patch masks"]
-    F --> G
-    G --> H["Patch-mask clean-up<br/>+ white-line refinement"]
-    H --> I["Bilinear reconstruction<br/>to native-resolution masks"]
-    I --> J["Lane geometry<br/>boundary fits → centre line → lookahead error"]
-    J --> K["/detect/lane<br/>/dinov3/lane_geometry"]
-    K --> L["Adaptive controller"]
-    L --> M["/cmd_vel"]
+flowchart TB
+    subgraph R1["1 · Capture and crop"]
+        direction LR
+        A["📷 Camera"] --> B["Rectified image<br/>/camera/image_rect/compressed"] --> C["Crop top 40 %<br/>resize to 560 px wide"]
+    end
+    subgraph R2["2 · Features and segmentation"]
+        direction LR
+        D["Frozen DINOv2-small<br/>384-d features, 14×14 px patches"] --> E["Conv head<br/>background / yellow / white"]
+        D --> F["k-means cluster gate<br/>keep cluster 4 only"]
+        E --> G["Gated patch masks"]
+        F --> G
+        G --> H["Mask clean-up<br/>+ white-line refinement"]
+    end
+    subgraph R3["3 · Geometry and control"]
+        direction LR
+        I["Bilinear reconstruction<br/>to native-resolution masks"] --> J["Lane geometry<br/>boundary fits → centre line<br/>→ lookahead error"]
+        J -->|"/detect/lane<br/>/dinov3/lane_geometry"| L["Adaptive controller"]
+        L --> M["/cmd_vel"]
+    end
+    R1 --> R2 --> R3
 
     classDef frozen fill:#6A5ACD,color:#ffffff,stroke:#4B3F9E
     classDef robot fill:#00AEEF,color:#ffffff,stroke:#0086B8
     class D frozen
     class A,M robot
+    style R1 fill:none,stroke:#8b949e,stroke-dasharray:4 4
+    style R2 fill:none,stroke:#8b949e,stroke-dasharray:4 4
+    style R3 fill:none,stroke:#8b949e,stroke-dasharray:4 4
 ```
-
 ### 1. Feature extraction
 
 `dinov2_model/lane_common.py` drops the top 40 % of the frame, resizes the crop to 560 px wide (height rounded to a multiple of 14), converts to ImageNet-normalised RGB and runs the frozen `facebook/dinov2-small` backbone (12 blocks, patch size 14, 384 features). The output is one feature vector per 14×14 patch. The backbone weights are verified against SHA256 hashes at load time. Inference runs on CUDA (FP32, optional FP16 autocast, optional CUDA-graph replay).
