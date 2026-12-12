@@ -126,7 +126,7 @@ flowchart TD
 
 `dinov2_model/lane_detector.py` then L2-normalises the patch features and assigns each patch to its nearest k-means centre (k = 8, centres in `models/dino/kmeans.npz`). Predictions outside cluster 4 are set to background.
 
-![Effect of the cluster gate](docs/images/cluster_gate_ablation.png)
+![Effect of the cluster gate](assets/cluster_gate_ablation.png)
 
 *One dark-scene frame, raw head output with no clean-up: first without a gate, then with each of the 8 k-means clusters used as the gate. Gate 4 keeps the lane lines almost completely, gate 2 keeps part of them, and the other clusters keep little or nothing. Produced with `research/experiment2/src/check_gate.py`.*
 
@@ -158,7 +158,7 @@ The node processes only the newest frame, rejects out-of-order or stale source t
 The data was recorded with the robot's front camera on the lab's TurtleBot3 AutoRace track. Each recording is one session with its own lighting and driving direction.
 
 <p align="center">
-  <img src="docs/images/lab_track_example.jpg" width="340" alt="Camera view of the lab track">
+  <img src="assets/lab_track_example.jpg" width="340" alt="Camera view of the lab track">
 </p>
 
 *Camera view of the lab track: yellow line on the left, white line on the right.*
@@ -182,17 +182,17 @@ The results cover segmentation scores on 26 hand-labelled frames, lighting tests
 
 ### Live lane tracking
 
-![Camera, segmentation and lane tracking panels](docs/images/lane_tracking_example.jpg)
+![Camera, segmentation and lane tracking panels](assets/lane_tracking_example.jpg)
 
 *Three-panel view from `presentation.launch.py` (normal lighting): camera, segmentation (yellow and white boundary) and lane tracking. The green curve is the estimated lane centre, the dashed line is the image-centre target, and the HUD shows the signed image error, the commanded speed and the valid-lane rate. In this frame the error is +9 px, the command 0.20 m/s and the lane rate 16.4 FPS.*
 
 ### Labels and pseudo-masks
 
-![Label-free patch masks across sessions](docs/images/pseudo_label_overview.png)
+![Label-free patch masks across sessions](assets/pseudo_label_overview.png)
 
 *First frame of each recording session next to its label-free patch mask (yellow and white), made by `dino_lines.py` from the DINOv2 line cluster. Sessions cover lights on and off, both driving directions and several recording setups. The masks are noisy in places. Pseudo-masks of this kind (or the colour-refined teacher masks built on the same cluster) are the training targets, which is why training uses the augmentation and consistency loss described in [Training your own head](#training-your-own-head).*
 
-![Hand-labelled evaluation frames](docs/images/hand_labelled_eval_frames.jpg)
+![Hand-labelled evaluation frames](assets/hand_labelled_eval_frames.jpg)
 
 *Hand-labelled evaluation frames from the same sessions (yellow: yellow line, magenta: white line), made with `label_eval.py`. They are used only for scoring, never for training.*
 
@@ -324,7 +324,7 @@ A 60 s run recorded with `scripts/record.sh`. The recorder is read-only and send
 
 The camera stream is 800 × 600 px. All errors are in image pixels at the lookahead row (80 % of the image height), not physical distances. Latency is the age of the source image when the command is published, and includes camera and PC clock differences; it is not motor response time.
 
-![Centre error, speed and latency over the run](docs/images/run_normal_lighting_performance.png)
+![Centre error, speed and latency over the run](assets/run_normal_lighting_performance.png)
 
 *Top: signed lookahead error, with shading for yellow-only (amber), white-only (blue) and lane-lost (grey) intervals. Middle: commanded and wheel-odometry speed. Bottom: image-to-command latency. For about the first 7.5 s almost no valid lane was found (6 of 114 frames) and the commanded speed stayed near zero. The odometry spike above 1 m/s in the first second is a start-up artefact of the wheel odometry: the controller never commands more than 0.22 m/s.*
 
