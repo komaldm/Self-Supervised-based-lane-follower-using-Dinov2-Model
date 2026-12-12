@@ -20,8 +20,9 @@ A self-supervised lane-following system developed and deployed on a physical Tur
 <p align="center">
   <a href="#-project-overview">Overview</a> •
   <a href="#how-it-works">How it works</a> •
+  <a href="#dataset">Dataset</a> •
   <a href="#results">Results</a> •
-  <a href="#analysis-what-dinov2-contributes-and-where-it-falls-short">Analysis</a> •
+  <a href="#discussion">Discussion</a> •
   <a href="#installation">Installation</a> •
   <a href="#running-on-the-robot">Run</a> •
   <a href="#training-your-own-head">Training</a> •
@@ -42,7 +43,7 @@ Key ideas:
 - **No hand labels for training.** DINOv2 features are clustered with k-means to find where the lane lines are. Colour rules inside that region produce pseudo-masks that train a small segmentation head. A small hand-labelled set is used only to score the results.
 - **Frozen backbone, light head.** DINOv2-small is never fine-tuned. Only a small convolutional head (three classes: background, yellow, white) is trained on top of its patch features.
 - **Cluster gate.** At inference, predictions are kept only on patches that the k-means model assigns to the line cluster (cluster 4). This suppresses false detections on the floor and background.
-- **Same ROS interface as Part 1.** The node publishes `/detect/lane` on the original 0–1000 scale, so the original AutoRace controller can consume it directly. A stricter adaptive controller is included as well.
+- **Same ROS interface as Part I.** The node publishes `/detect/lane` on the original 0–1000 scale, so the original AutoRace controller can consume it directly. A stricter adaptive controller is included as well.
 - **Safe by default.** Perception never publishes motion commands. The controller starts in preview mode and only drives the motors when `dry_run:=false` is passed explicitly.
 
 ### At a glance
@@ -50,45 +51,74 @@ Key ideas:
 | Aspect | Result | Basis |
 |---|---|---|
 | Hand labels used for training | 0 | Pseudo-masks from DINOv2 clusters and colour rules |
-| Trainable parameters | 345,219 (head only) | Computed from the head architecture |
-| Frozen backbone parameters | 22,056,576 | DINOv2-small checkpoint |
-| Lap time on the AutoRace track | 38.9 s mean over 3 laps (37 to 40 s per lap) | Team-timed, not logged |
-| Off-track events | None observed in the timed runs | Team observation, not logged |
-| Segmentation F1, full pipeline (yellow / white) | 0.84 / 0.88 | 26 hand-labelled frames, 2.5 % tolerance |
-| Lane-centre error against hand-labelled centre | 5.3 px mean, 0.7 % of image width | 25 of 26 labelled frames |
-| Valid lane in the logged run | 89.2 % of frames | One normal-light recording |
-| Detector throughput, FP32 | 4.08 FPS (CPU), 28.00 FPS (RTX A4000) | Offline benchmark on 12 inputs |
+| Trainable / frozen parameters | 345,219 (head) / 22,056,576 (backbone) | Counted from the architecture and checkpoint |
+| Mean lap time | 38.9 s over 3 laps (37 to 40 s per lap) | Team-timed, not logged |
+| Off-track events | None observed | Team observation, not logged |
+| Lighting | Same behaviour with lights on, lights off, dim light and extremely bright light | Lights on and off scored; dim and bright observed |
+| Segmentation F1 (yellow / white) | 0.84 / 0.88 | 26 hand-labelled frames, 2.5 % tolerance |
+| Lane-centre error | 5.3 px mean (0.7 % of image width) | 25 hand-labelled frames |
+| Detector throughput | 28.00 FPS (FP32, RTX A4000) | Offline benchmark on 12 inputs |
 
-The numbers behind each row, and their limits, are in [Results](#results) and [Analysis](#analysis-what-dinov2-contributes-and-where-it-falls-short).
+Details and limits are in [Results](#results), [Discussion](#discussion) and [Limitations](#limitations).
+
+---
+
+## Repository structure
+
+```
+.
+├── DINO_WORKSPACE.txt              Detailed workspace notes and commands
+├── config/
+│   ├── runtime.env                 DINO_PYTHON default (override with env var)
+│   └── robot_camera_20fps.yaml     Reference camera_ros settings for the robot
+├── scripts/                        Convenience wrappers (see "Running on the robot")
+├── manifests/source_files.json     Source file manifest
+├── src/
+│   ├── dinov2_model/               ROS 2 perception package
+│   │   ├── dinov2_model/           Detector, geometry, ROS node, presentation viewer
+│   │   ├── config/                 dinov2_model.yaml, baseline.yaml, patch_masks.yaml, …
+│   │   ├── launch/                 dinov2_model.launch.py, presentation.launch.py
+│   │   ├── models/                 DINOv2-small, teacher head, baseline head, k-means centres
+│   │   ├── tools/                  Offline check, benchmarking, latency, recording
+│   │   ├── docs/live_evaluation.txt
+│   │   └── test/                   Unit tests and small fixtures
+│   └── turtlebot3_autorace/
+│       ├── turtlebot3_autorace_mission/   Adaptive and original lane controllers
+│       └── turtlebot3_autorace_camera/    Camera calibration and rectification
+└── research/experiment2/src/       Self-supervised training pipeline
+```
+
+The two helper packages come from the ROBOTIS [turtlebot3_autorace](https://github.com/ROBOTIS-GIT/turtlebot3_autorace) project, with the adaptive controller added on top.
 
 ---
 
 ## How it works
 
-```
-camera ──► rectified image ──► crop top 40%, resize to 560 px wide
-                                         │
-                              frozen DINOv2-small (384-d patch features, 14×14 patches)
-                                         │
-              ┌──────────────────────────┴─────────────────────────┐
-        conv head (3 classes)                              k-means cluster gate
-        background / yellow / white                        (keep cluster 4 only)
-              └──────────────────────────┬─────────────────────────┘
-                                         │
-                  patch-mask cleanup  +  white-line refinement
-                                         │
-               bilinear reconstruction to native-resolution masks
-                                         │
-        lane geometry: boundary fits ► centre line ► lookahead error
-                                         │
-              /detect/lane  and  /dinov3/lane_geometry
-                                         │
-                         adaptive controller ► /cmd_vel
+```mermaid
+flowchart TD
+    A["📷 Camera"] --> B["Rectified image<br/>/camera/image_rect/compressed"]
+    B --> C["Crop top 40 %<br/>resize to 560 px wide"]
+    C --> D["Frozen DINOv2-small<br/>384-d features, 14×14 px patches"]
+    D --> E["Conv head<br/>background / yellow / white"]
+    D --> F["k-means cluster gate<br/>keep cluster 4 only"]
+    E --> G["Gated patch masks"]
+    F --> G
+    G --> H["Patch-mask clean-up<br/>+ white-line refinement"]
+    H --> I["Bilinear reconstruction<br/>to native-resolution masks"]
+    I --> J["Lane geometry<br/>boundary fits → centre line → lookahead error"]
+    J --> K["/detect/lane<br/>/dinov3/lane_geometry"]
+    K --> L["Adaptive controller"]
+    L --> M["/cmd_vel"]
+
+    classDef frozen fill:#6A5ACD,color:#ffffff,stroke:#4B3F9E
+    classDef robot fill:#00AEEF,color:#ffffff,stroke:#0086B8
+    class D frozen
+    class A,M robot
 ```
 
 ### 1. Feature extraction
 
-`dinov2_model/lane_common.py` drops the top 40 % of the frame, resizes the crop to 560 px wide (height rounded to a multiple of 14), converts to ImageNet-normalised RGB and runs the frozen `facebook/dinov2-small` backbone (12 blocks, patch size 14, 384 features). The output is one feature vector per 14×14 patch. The backbone weights are verified against SHA256 hashes at load time. Inference runs on CPU or CUDA (FP32, optional FP16 autocast, optional CUDA-graph replay).
+`dinov2_model/lane_common.py` drops the top 40 % of the frame, resizes the crop to 560 px wide (height rounded to a multiple of 14), converts to ImageNet-normalised RGB and runs the frozen `facebook/dinov2-small` backbone (12 blocks, patch size 14, 384 features). The output is one feature vector per 14×14 patch. The backbone weights are verified against SHA256 hashes at load time. Inference runs on CUDA (FP32, optional FP16 autocast, optional CUDA-graph replay).
 
 ### 2. Segmentation head and cluster gate
 
@@ -123,9 +153,32 @@ The node processes only the newest frame, rejects out-of-order or stale source t
 
 ---
 
+## Dataset
+
+The data was recorded with the robot's front camera on the lab's TurtleBot3 AutoRace track. Each recording is one session with its own lighting and driving direction.
+
+<p align="center">
+  <img src="docs/images/lab_track_example.jpg" width="340" alt="Camera view of the lab track">
+</p>
+
+*Camera view of the lab track: yellow line on the left, white line on the right.*
+
+| Item | Detail |
+|---|---|
+| Track | TurtleBot3 AutoRace lane in the lab, with a yellow and a white line |
+| Camera | 800 × 600 px, rectified |
+| Sessions | 13, with the lab lights on and off and in both driving directions |
+| Split | Frames are split at random within each session: 70 % train, 20 % validation, 10 % test (fixed seed) |
+| Training labels | None. Pseudo-masks come from DINOv2 clusters and colour rules |
+| Evaluation labels | 26 hand-labelled frames, two per session, used only for scoring |
+
+Frames and recordings are not bundled with the repository (see [Training your own head](#training-your-own-head)).
+
+---
+
 ## Results
 
-The results below are **qualitative examples, segmentation scores on 26 hand-labelled frames (head only and full pipeline), team-timed laps and one fully logged hardware run**. The dim- and bright-light driving runs are not yet quantified (see [Limitations](#limitations)).
+The results cover segmentation scores on 26 hand-labelled frames, lighting tests on the robot, team-timed laps and one fully logged hardware run. The dim-light and bright-light runs were observed but not recorded (see [Limitations](#limitations)).
 
 ### Live lane tracking
 
@@ -133,34 +186,7 @@ The results below are **qualitative examples, segmentation scores on 26 hand-lab
 
 *Three-panel view from `presentation.launch.py` (normal lighting): camera, segmentation (yellow and white boundary) and lane tracking. The green curve is the estimated lane centre, the dashed line is the image-centre target, and the HUD shows the signed image error, the commanded speed and the valid-lane rate. In this frame the error is +9 px, the command 0.20 m/s and the lane rate 16.4 FPS.*
 
-### One recorded run (normal lighting)
-
-A 60 s run recorded with `scripts/record.sh`. The recorder is read-only and sends no motion commands. Lighting is an operator label, not measured. No lap markers were set, so lap time, completion and border contacts were not recorded.
-
-| Metric | Value |
-|---|---|
-| Duration | 60.0 s |
-| Camera rate at the model input | 25.6 FPS |
-| Frames processed | 17.0 FPS |
-| Valid lane estimates published | 15.2 FPS |
-| Median neural compute rate | 22.1 FPS |
-| Frames with a valid lane | 89.2 % (913 of 1023) |
-| Valid frames by state: both lines / yellow only / white only | 574 / 196 / 143 |
-| Lookahead centre error: mean absolute | 67.7 px (8.5 % of the 800 px image width) |
-| Lookahead centre error: RMS / maximum | 80.0 px / 200.6 px |
-| Lookahead centre error: mean signed | +25.5 px |
-| Mean commanded speed | 0.154 m/s |
-| Mean measured speed (wheel odometry) | 0.149 m/s |
-| Time spent moving | 52.9 s |
-| Image-to-command latency, median / 95th percentile | 348 ms / 507 ms |
-
-The camera stream is 800 × 600 px. All errors are in image pixels at the lookahead row (80 % of the image height), not physical distances. Latency is the age of the source image when the command is published, and includes camera and PC clock differences; it is not motor response time.
-
-![Centre error, speed and latency over the run](docs/images/run_normal_lighting_performance.png)
-
-*Top: signed lookahead error, with shading for yellow-only (amber), white-only (blue) and lane-lost (grey) intervals. Middle: commanded and wheel-odometry speed. Bottom: image-to-command latency. For about the first 7.5 s almost no valid lane was found (6 of 114 frames) and the commanded speed stayed near zero. The odometry spike above 1 m/s in the first second is a start-up artefact of the wheel odometry: the controller never commands more than 0.22 m/s.*
-
-### Training data and pseudo-labels
+### Labels and pseudo-masks
 
 ![Label-free patch masks across sessions](docs/images/pseudo_label_overview.png)
 
@@ -168,32 +194,11 @@ The camera stream is 800 × 600 px. All errors are in image pixels at the lookah
 
 ![Hand-labelled evaluation frames](docs/images/hand_labelled_eval_frames.jpg)
 
-*Hand-labelled evaluation frames from the same sessions (yellow: yellow line, magenta: white line), made with `label_eval.py`. They are used only for scoring, never for training. The scores are below.*
+*Hand-labelled evaluation frames from the same sessions (yellow: yellow line, magenta: white line), made with `label_eval.py`. They are used only for scoring, never for training.*
 
-### Segmentation accuracy on hand-labelled frames
+### Segmentation accuracy
 
-The deployed teacher head (`models/head_teacher`) was scored on 26 hand-labelled frames, two from each of 13 sessions (lights on and off, both driving directions). The scores come from `train_head_gate.py predict` followed by `eval_masks.py`, with the 2.5 % image-width tolerance described in [Training your own head](#training-your-own-head). The predictions are patch masks from the head alone, with and without the cluster gate. They do not include the clean-up, white-line refinement and bilinear reconstruction of the deployed node, so the deployed pipeline may score differently.
-
-| Setting | Colour | Precision | Recall | F1 | Swapped |
-|---|---|---|---|---|---|
-| Head with cluster gate 4 (deployed) | yellow | 0.94 | 0.75 | 0.84 | 0.11 |
-| Head with cluster gate 4 (deployed) | white | 0.88 | 0.87 | 0.88 | 0.00 |
-| Head without gate | yellow | 0.91 | 0.79 | 0.84 | 0.19 |
-| Head without gate | white | 0.64 | 0.99 | 0.78 | 0.00 |
-
-*Swapped* is the share of true pixels of that colour that the prediction labels as the other colour.
-
-What the numbers show:
-
-- **The gate mainly helps the white line.** It raises white precision from 0.64 to 0.88 and F1 from 0.78 to 0.88, at the cost of some white recall (0.99 to 0.87). Yellow F1 stays at 0.84, but yellow swaps fall from 0.19 to 0.11.
-- **Yellow is missed more often than white.** Yellow recall is 0.75. The weakest sessions are `circle_lights_on` (yellow F1 0.72), `circle_ground_lights_on` (yellow 0.75, white 0.74) and `bag_lights_on_2` (yellow 0.78, with 28 % of yellow pixels swapped to white).
-- **Lights on and lights off score similarly.** The mean per-session F1 with the gate is 0.82 (lights on, 7 sessions) and 0.85 (lights off, 6 sessions) for yellow, and 0.87 for both for white. With two frames per session, differences this small are within noise.
-
-The scores are tolerant precision, recall and F1, not IoU, and the test set is small, so treat them as indicative. Per-session results are in the CSV files written by `eval_masks.py --csv`.
-
-### Full-pipeline evaluation
-
-The head-only scores leave out the clean-up, white-line refinement, bilinear reconstruction and lane geometry of the deployed node. `research/experiment2/src/eval_pipeline.py` scores those too. It runs the same `LaneDetector` as the ROS node (deployed teacher head, gate 4) on the same 26 hand-labelled frames and measures three things: mask quality inside the controller's region of interest (the lower 45 % of the image), the lane-centre error against a centre derived from the hand labels with the same geometry code, and agreement of the lane state.
+The deployed teacher head (`models/head_teacher`) was scored on 26 hand-labelled frames, two from each of 13 sessions. `research/experiment2/src/eval_pipeline.py` runs the same `LaneDetector` as the ROS node and scores the masks inside the controller's region of interest (the lower 45 % of the image). The two earlier stages, the head alone with and without the cluster gate, were scored with `train_head_gate.py predict` and `eval_masks.py` over the lower 60 % kept by the training crop, so the rows are close but not exactly comparable.
 
 | Metric | Definition |
 |---|---|
@@ -204,25 +209,25 @@ The head-only scores leave out the clean-up, white-line refinement, bilinear rec
 | Lane-centre error | Predicted minus label-derived centre at the lookahead row, in image pixels. This is the quantity the controller consumes. |
 | Lane-state agreement | Whether prediction and labels agree on both lines, yellow only, white only or none. |
 
-**Mask quality** (all 26 frames pooled):
+| Stage | Colour | Precision | Recall | F1 | Swapped |
+|---|---|---|---|---|---|
+| Head, no gate | yellow | 0.91 | 0.79 | 0.84 | 0.19 |
+| Head, no gate | white | 0.64 | 0.99 | 0.78 | 0.00 |
+| Head with cluster gate 4 | yellow | 0.94 | 0.75 | 0.84 | 0.11 |
+| Head with cluster gate 4 | white | 0.88 | 0.87 | 0.88 | 0.00 |
+| **Full pipeline (deployed)** | yellow | 0.96 | 0.75 | 0.84 | 0.04 |
+| **Full pipeline (deployed)** | white | 0.96 | 0.81 | 0.88 | 0.00 |
 
-| Colour | Precision | Recall | F1 | Strict IoU | Dilated IoU | Swapped |
-|---|---|---|---|---|---|---|
-| Yellow | 0.96 | 0.75 | 0.84 | 0.29 | 0.54 | 0.04 |
-| White | 0.96 | 0.81 | 0.88 | 0.30 | 0.58 | 0.00 |
+- **The gate mainly helps the white line.** Without it the head fires on floor and background, and white precision is 0.64. With gate 4 it is 0.88, and yellow swaps fall from 0.19 to 0.11, at the cost of some white recall (0.99 to 0.87).
+- **The clean-up stages add precision.** Both colours reach 0.96 precision and yellow swaps fall to 0.04, while F1 stays at 0.84 (yellow) and 0.88 (white). White recall drops a little further, to 0.81.
+- **Yellow recall stays at 0.75 once the gate is on.** It is the weakest score (see [Limitations](#limitations)).
 
-**Head only versus full pipeline** (same frames, same tolerance; the full pipeline is scored inside the controller's ROI, the lower 45 % of the image, and the head-only run over the lower 60 % kept by the training crop, so the comparison is close but not exact):
-
-| | Head + gate only | Full pipeline |
+| Full pipeline | Strict IoU | Dilated IoU |
 |---|---|---|
-| Yellow precision / recall / F1 | 0.94 / 0.75 / 0.84 | 0.96 / 0.75 / 0.84 |
-| Yellow swapped with white | 0.11 | 0.04 |
-| White precision / recall / F1 | 0.88 / 0.87 / 0.88 | 0.96 / 0.81 / 0.88 |
-| White swapped with yellow | 0.00 | 0.00 |
+| Yellow | 0.29 | 0.54 |
+| White | 0.30 | 0.58 |
 
-The clean-up stages trade a little white recall for much higher white precision and cut yellow/white confusion by more than half, with unchanged F1.
-
-**Lane-centre error and lane state:**
+**Lane-centre error and lane state** (full pipeline):
 
 | Measure | Value |
 |---|---|
@@ -239,7 +244,7 @@ The clean-up stages trade a little white recall for much higher white precision 
 | Yellow only | None | 1 |
 | Both lines | Yellow only | 1 |
 
-The reference centre comes from the hand labels run through the same geometry code. The error therefore shows how far mask differences move the centre. It is not an independent measurement of the true lane centre. It also differs from the driving error in the recorded run (67.7 px), which measures where the robot's lookahead point sat relative to the image centre while driving.
+The reference centre comes from the hand labels run through the same geometry code, so the error shows how far mask differences move the centre. It is not an independent measurement of the true lane centre, and it differs from the driving error in the recorded run below, which measures where the robot's lookahead point sat relative to the image centre.
 
 **By lighting and direction** (mean of per-session F1, full pipeline; two frames per session, so differences of a few hundredths are within noise):
 
@@ -272,8 +277,18 @@ The weakest sessions are `circle_lights_on` (yellow F1 0.73), `circle_ground_lig
 | lights_on_inverse | 0.94 | 0.81 | 0.87 | 0.99 | 0.67 | 0.80 |
 
 Session names have the `tb3_autorace_` prefix removed.
-
 </details>
+
+### Robustness to lighting
+
+Besides the scored sessions, the system was run on the robot with the lab lights off, with dim light and under extremely bright light. It behaved the same way in every condition and completed the track each time. These runs are team observations; they were not recorded or scored.
+
+| Lighting | How it was checked | Outcome |
+|---|---|---|
+| Normal lab lighting | Scored (lights-on sessions), driven, one run logged | Segmentation scores and the recorded run below |
+| Lab lights off | Scored (lights-off sessions), driven | Segmentation scores above; same behaviour on the robot |
+| Dim light | Driven | Same behaviour, track completed |
+| Extremely bright light | Driven | Same behaviour, track completed |
 
 ### Driving performance
 
@@ -283,96 +298,62 @@ Session names have the `tb3_autorace_` prefix removed.
 | Lap times | 37 s to 40 s per lap (a 3 s range, 7.7 % of the mean) | Team-timed |
 | Off-track events | None observed in any timed run | Team observation, not logged |
 | Controller speed limit | 0.22 m/s, the TurtleBot3 Burger's maximum linear speed | `adaptive_lane.py` defaults |
-| Mean commanded / measured speed | 0.154 / 0.149 m/s | Logged normal-light run, includes about 7.5 s of start-up at near-zero speed |
-| Valid lane estimates | 89.2 % of frames | Logged normal-light run |
 
-Lap times and the absence of off-track events come from the team's own timing and observation. No lap markers were set in the logged run, so these two lines are not backed by a recording.
+Lap times and the absence of off-track events come from the team's own timing and observation. No lap markers were set in the logged run below, so these figures are not backed by a recording.
 
-How to read these numbers:
+### One recorded run (normal lighting)
+
+A 60 s run recorded with `scripts/record.sh`. The recorder is read-only and sends no motion commands. Lighting is an operator label, not measured. No lap markers were set, so lap time, completion and border contacts were not recorded.
+
+| Metric | Value |
+|---|---|
+| Duration | 60.0 s |
+| Camera rate at the model input | 25.6 FPS |
+| Frames processed | 17.0 FPS |
+| Valid lane estimates published | 15.2 FPS |
+| Median neural compute rate | 22.1 FPS |
+| Frames with a valid lane | 89.2 % (913 of 1023) |
+| Valid frames by state: both lines / yellow only / white only | 574 / 196 / 143 |
+| Lookahead centre error: mean absolute | 67.7 px (8.5 % of the 800 px image width) |
+| Lookahead centre error: RMS / maximum | 80.0 px / 200.6 px |
+| Lookahead centre error: mean signed | +25.5 px |
+| Mean commanded speed | 0.154 m/s |
+| Mean measured speed (wheel odometry) | 0.149 m/s |
+| Time spent moving | 52.9 s |
+| Image-to-command latency, median / 95th percentile | 348 ms / 507 ms |
+
+The camera stream is 800 × 600 px. All errors are in image pixels at the lookahead row (80 % of the image height), not physical distances. Latency is the age of the source image when the command is published, and includes camera and PC clock differences; it is not motor response time.
+
+![Centre error, speed and latency over the run](docs/images/run_normal_lighting_performance.png)
+
+*Top: signed lookahead error, with shading for yellow-only (amber), white-only (blue) and lane-lost (grey) intervals. Middle: commanded and wheel-odometry speed. Bottom: image-to-command latency. For about the first 7.5 s almost no valid lane was found (6 of 114 frames) and the commanded speed stayed near zero. The odometry spike above 1 m/s in the first second is a start-up artefact of the wheel odometry: the controller never commands more than 0.22 m/s.*
+
+---
+
+## Discussion
+
+### Where DINOv2 helps
+
+| Strength | Why it matters here | Shown in |
+|---|---|---|
+| No hand labels for training | Clusters of patch features find the line region and colour rules turn it into pseudo-masks, so nobody has to draw masks | [Dataset](#dataset), [Training your own head](#training-your-own-head) |
+| Very small trainable part | Only the head learns: 345,219 parameters, 1.6 % of the 22,056,576 frozen backbone parameters | [Training your own head](#training-your-own-head) |
+| Semantic gate | The k-means cluster separates lane paint from floor and background and removes most false lines | [Segmentation accuracy](#segmentation-accuracy) |
+| High precision | Few false lines reach the geometry, so the lane centre stays stable | [Segmentation accuracy](#segmentation-accuracy) |
+| Consistent behaviour in different lighting | Lights on, lights off, dim light and extremely bright light gave the same behaviour | [Robustness to lighting](#robustness-to-lighting) |
+| Both driving directions | One launch argument (`yellow_side`) switches direction, with no retraining | [Segmentation accuracy](#segmentation-accuracy) |
+| Accurate lane centre | The centre stays close to the hand-labelled centre | [Segmentation accuracy](#segmentation-accuracy) |
+
+The head's parameters are counted from `head_model.py` with the checkpoint's hidden width of 128. The backbone's are counted from the safetensors header.
+
+### Reading the lap time
 
 | Question | Answer from the data |
 |---|---|
-| Does 38.9 s show a fast perception system? | Not by itself. The robot averaged 0.149 m/s, about 68 % of its 0.22 m/s limit, and the limit is a property of the robot. If the logged run is representative, running at the limit throughout would shorten a lap by at most about a third. Lap time here mostly reflects the speed policy. |
+| Does 38.9 s show a fast perception system? | Not by itself. In the logged run the robot averaged 0.149 m/s, about 68 % of its 0.22 m/s limit, and the limit is a property of the robot. If that run is representative, driving at the limit throughout would shorten a lap by at most about a third. Lap time here mostly reflects the speed policy. |
 | What do the lap times show? | Repeatability: three laps within 37 to 40 s, with no departure from the track. That points to stable perception and steering at this speed. Three laps is a small sample. |
-| Is it faster than another method? | Unknown. No lap time from the Part 1 detector or another model on the same track is recorded here, so no claim of faster or slower is made. |
-| What is the more informative number? | Reliability (laps completed without leaving the track) and perception accuracy (F1 and centre error above), which do not depend on the speed cap. |
-
----
-
-## Analysis: what DINOv2 contributes, and where it falls short
-
-### What DINOv2 contributes
-
-| Contribution | How it shows up in this project | Evidence |
-|---|---|---|
-| No hand labels for training | k-means on patch features finds the line cluster; colour rules inside it make pseudo-masks; hand labels only score the result | Training pipeline; 26 labelled frames used for scoring only |
-| Small trainable part | The head has 345,219 trainable parameters, 1.6 % of the 22,056,576 frozen backbone parameters | Head counted from `head_model.py` with the checkpoint's hidden width of 128; backbone counted from the safetensors header |
-| Semantic gate that removes false lines | Without the gate, white precision is 0.64. With it, 0.88. Yellow swaps fall from 0.19 to 0.11 | Head-only ablation on 26 frames |
-| High precision | 0.96 for both colours in the full pipeline, so few false lines pull the centre off | Full-pipeline evaluation |
-| Similar accuracy with lights on and off | Yellow F1 0.83 on, 0.85 off; white 0.86 on, 0.89 off | Per-session means, 7 and 6 sessions |
-| Works in both driving directions | Yellow F1 0.82 (normal) and 0.86 (inverse); white 0.88 and 0.86. One launch argument (`yellow_side`) switches direction | Per-session means; no retraining |
-| Accurate lane centre | 5.3 px mean error against the label-derived centre | 25 frames |
-| Identical results on CPU and GPU | Same masks, states and centres on 12 archived inputs | Offline benchmark in `src/dinov2_model/README.md` |
-
-### Design comparison with a supervised U-Net
-
-No U-Net was trained or evaluated in this project. The table below compares design properties of this pipeline with those of a compact, end-to-end supervised U-Net of about 6 M parameters, a common choice for lane segmentation. The last column states which design is expected to have the advantage; it is a design argument, not a measured result. The head-to-head experiment is listed under [Future work](#future-work).
-
-| Aspect | This pipeline (frozen DINOv2-small + head) | Compact supervised U-Net (about 6 M parameters) | Expected advantage |
-|---|---|---|---|
-| Training labels | None. Pseudo-masks from clusters and colour rules | Per-pixel masks, drawn by hand or generated | DINOv2 |
-| Parameters trained | 0.35 M (head only) | About 6 M (all weights) | DINOv2 |
-| Parameters used at inference | 22.4 M (22.06 M backbone + 0.35 M head) | About 6 M | U-Net, about 3.7 times smaller |
-| Output resolution | One decision per 14 × 14 px patch, then bilinear reconstruction | One decision per pixel | U-Net |
-| Thin-line boundaries | Limited by the patch grid. Yellow recall 0.75 | Typically sharper when trained on pixel labels | U-Net |
-| Detector speed | 4.08 FPS on CPU, 28.00 FPS on an RTX A4000 (offline, 12 inputs) | Typically faster on CPU because of its size; not measured here | U-Net |
-| Image-to-command latency | Median 348 ms, 95th percentile 507 ms in the logged run (includes camera and clock offsets) | Not measured | U-Net, if its network is faster |
-| Lighting robustness | Pretrained features plus photometric augmentation; F1 similar with lights on and off | Depends on how much lighting variety its labelled data covers | DINOv2 (expected) |
-| Quality ceiling | Pseudo-label quality | Label quality | Depends on the labels |
-| Adapting to a new track | Pick the gate cluster by inspection, retrain a small head | Label new frames, retrain the whole network | DINOv2 for labelling effort; neither is automatic |
-| Inspecting failures | The cluster gate and patch masks can be viewed separately | Single output map | DINOv2 |
-
-### Where DINOv2 is not the better choice
-
-| Weakness | Evidence | Consequence |
-|---|---|---|
-| Coarse patch grid | Yellow recall 0.75 in both evaluations; masks come from 14 px patches | About a quarter of the yellow line pixels are missed, most likely thin or distant segments (not analysed separately). The geometry code interpolates short gaps (up to 24 rows) |
-| Heavy for a small robot | 4.08 FPS on CPU against 28.00 FPS on a GPU; 22.4 M parameters | Real-time use needs a GPU or a smaller student model |
-| Latency | Median 348 ms, 95th percentile 507 ms from image to command in the logged run | Steering reacts to an older view of the track. The controller uses preview steering and age limits to cope, and latency probably limits safe speed (not tested) |
-| Pseudo-labels cap accuracy | The head learns noisy targets (see the pseudo-label overview) | Errors in the teacher masks carry into the head |
-| Manual gate choice | Cluster 4 was found by looking at cluster previews | A new camera or track needs this step repeated by hand |
-| Yellow/white confusion remains | 4 % of yellow pixels overall, 20 % in `bag_lights_on_2` | The geometry assigns boundaries by colour, so a swapped colour puts pixels on the wrong boundary |
-| Frozen features | The backbone is never adapted to this track; only the head learns from it | Details that the generic features do not encode cannot be recovered by the head |
-| Narrow validation | One track, one robot, 26 labelled frames, closed-loop metrics for normal light only | Results may not carry over to other settings |
-
----
-
-## Repository structure
-
-```
-.
-├── DINO_WORKSPACE.txt              Detailed workspace notes and commands
-├── config/
-│   ├── runtime.env                 DINO_PYTHON default (override with env var)
-│   └── robot_camera_20fps.yaml     Reference camera_ros settings for the robot
-├── scripts/                        Convenience wrappers (see "Running on the robot")
-├── manifests/source_files.json     Source file manifest
-├── src/
-│   ├── dinov2_model/               ROS 2 perception package
-│   │   ├── dinov2_model/           Detector, geometry, ROS node, presentation viewer
-│   │   ├── config/                 dinov2_model.yaml, baseline.yaml, patch_masks.yaml, …
-│   │   ├── launch/                 dinov2_model.launch.py, presentation.launch.py
-│   │   ├── models/                 DINOv2-small, teacher head, baseline head, k-means centres
-│   │   ├── tools/                  Offline check, benchmarking, latency, recording
-│   │   ├── docs/live_evaluation.txt
-│   │   └── test/                   Unit tests and small fixtures
-│   └── turtlebot3_autorace/
-│       ├── turtlebot3_autorace_mission/   Adaptive and original lane controllers
-│       └── turtlebot3_autorace_camera/    Camera calibration and rectification
-└── research/experiment2/src/       Self-supervised training pipeline
-```
-
-The two helper packages come from the ROBOTIS [turtlebot3_autorace](https://github.com/ROBOTIS-GIT/turtlebot3_autorace) project, with the adaptive controller added on top.
+| Is it faster than the Part I detector? | Unknown. No lap time for the Part I detector on the same track is recorded here. |
+| Which numbers are more informative? | Reliability (laps completed without leaving the track) and perception accuracy (F1 and centre error), which do not depend on the speed limit. |
 
 ---
 
@@ -383,9 +364,10 @@ The two helper packages come from the ROBOTIS [turtlebot3_autorace](https://gith
 | OS | Ubuntu 22.04 |
 | ROS | ROS 2 Humble (system install; provides NumPy and OpenCV) |
 | Python | 3.10 (system Python of Ubuntu 22.04) |
-| PyTorch | 2.7.0 (CPU, or `2.7.0+cu128` for CUDA) |
+| PyTorch | `2.7.0+cu128` (CUDA 12.8) |
 | Transformers | 4.57.1 |
 | Pillow | 10.4.0 |
+| GPU | NVIDIA RTX A4000 (used for development and benchmarks) |
 | Robot | TurtleBot3 Burger with a front camera |
 
 The controller's software limits assume the Burger: speed is capped at 0.22 m/s and wheel separation is 0.160 m.
@@ -406,13 +388,13 @@ python3 -m venv --system-site-packages .venv-dinov2
 .venv-dinov2/bin/python -m pip install -r src/dinov2_model/requirements-hardware.txt
 ```
 
-Then install PyTorch. For CUDA:
+Then install PyTorch with CUDA support:
 
 ```bash
 .venv-dinov2/bin/python -m pip install -r src/dinov2_model/requirements-gpu.txt
 ```
 
-For CPU only, install the matching CPU build of PyTorch 2.7.0 instead. To reuse an existing environment:
+To reuse an existing environment:
 
 ```bash
 export DINO_PYTHON=/absolute/path/to/your/environment/bin/python
@@ -488,7 +470,7 @@ bash scripts/control.sh dry_run:=false cruise_speed:=0.22 turn_speed:=0.22 \
 | `input_image_topic` | topic name | `/camera/image_rect/compressed` | Camera input |
 | `head_profile` | `teacher`, `baseline` | `teacher` | Which trained head to load |
 | `yellow_side` | `left`, `right` | `left` | Side of the lane the yellow line is on |
-| `device` | `auto`, `cpu`, `cuda` | `auto` | Inference device |
+| `device` | `auto`, `cuda` | `auto` | Inference device |
 | `use_amp` | `true`, `false` | `false` | FP16 autocast on CUDA |
 | `use_cuda_graph` | `true`, `false` | `false` | CUDA-graph replay (needs CUDA FP32) |
 | `mask_interpolation` | `nearest`, `bilinear` | `bilinear` | Mask reconstruction mode |
@@ -645,4 +627,93 @@ python src/eval_masks.py --gt data/gt --pred data/head_test/masks --pred-kind pa
 
 `check_gate.py` shows one frame with the gate off and with each cluster used as the gate, which helps when choosing the line cluster. `train_head.py` is the same training script without the gate option.
 
-**7. Deploy.** Copy `head.pt` and the `data/dino` folder into `src/dinov2_model/models/`, update `head`, `head_sha256` and `gate_kmeans` in `config/dinov2_model.yaml`, and add the new hashes to `models/provenance.json`. The node refuses to start if the head
+**7. Deploy.** Copy `head.pt` and the `data/dino` folder into `src/dinov2_model/models/`, update `head`, `head_sha256` and `gate_kmeans` in `config/dinov2_model.yaml`, and add the new hashes to `models/provenance.json`. The node refuses to start if the head checksum does not match.
+
+Files named `*_old.py` and `*_gate.py` in `research/experiment2/src/` are earlier variants kept for reference. `main.py` is an IDE scaffold, not an entry point.
+
+---
+
+## Evaluation and recording
+
+A separate, read-only recorder logs a lap without sending any motion command:
+
+```bash
+bash scripts/record.sh --lighting normal --live-plot --interactive-lap --stop-at-finish --seconds 120
+```
+
+Press Enter in the recorder terminal at the start and again at the finish line. It exports a recording, a three-panel video, CSV tables and plots (centre error, speed, timestamp age, frame rates). `--lighting` takes `normal`, `dim` or `bright` and is an operator label, not something measured from the image. Details are in `src/dinov2_model/docs/live_evaluation.txt`.
+
+Recordings are written to `presentation/recordings/`, which is git-ignored.
+
+To score the full perception pipeline (not just the head) on the hand-labelled frames, run `eval_pipeline.py` from `research/experiment2`. It needs only the Python code and model files of this repository, not a ROS installation:
+
+```bash
+cd research/experiment2
+python src/eval_pipeline.py --gt data/gt --frames dataset/test \
+    --package-src ../../src/dinov2_model \
+    --csv pipeline_scores.csv --frames-csv pipeline_frames.csv
+```
+
+It prints tolerant precision, recall and F1, strict and dilated IoU, the yellow/white swap rate, the lane-centre error against a centre derived from the hand labels, and the lane-state agreement. `--no-gate` switches the cluster gate off, and `--head` selects another checkpoint. `pipeline_frames.csv` lists the per-frame centre errors and states, which helps to find the frames behind a lane-state mismatch.
+
+---
+
+## Tests
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 python3 -m pytest src/dinov2_model/test -q
+PYTHONDONTWRITEBYTECODE=1 python3 -m pytest src/turtlebot3_autorace/turtlebot3_autorace_mission/test -q
+```
+
+The ROS integration test is skipped by default. To run it in an isolated ROS domain:
+
+```bash
+ROS_DOMAIN_ID=173 ROS_LOCALHOST_ONLY=1 DINOV2_ROS_TESTS=1 \
+  python3 -m pytest src/dinov2_model/test/test_ros_integration.py -q
+```
+
+No test moves the robot.
+
+---
+
+## Limitations
+
+| Area | Limitation | Effect |
+|---|---|---|
+| Patch resolution | Masks come from 14 px patches. Yellow recall is 0.75 | About a quarter of the yellow line pixels are missed, most likely thin or distant segments (not analysed separately). The geometry interpolates short gaps (up to 24 rows) |
+| Colour confusion | 4 % of yellow pixels are labelled white overall, and 20 % in the worst session (`bag_lights_on_2`) | The geometry assigns boundaries by colour, so swapped pixels land on the wrong boundary |
+| Latency | Median 348 ms and 95th percentile 507 ms from image to command in the logged run. Timestamp ages include camera and PC clock differences and exclude motor response | Steering reacts to an older view of the track. The controller uses preview steering and age limits, and latency probably limits safe speed (not tested). The figure is not true motor latency |
+| Compute | 22.4 M parameters. Throughput was measured on one GPU (RTX A4000) only | Other hardware is untested |
+| Pseudo-labels | The head learns from noisy targets (see the pseudo-mask overview) | Errors in the teacher masks carry into the head |
+| Frozen features | The backbone is never adapted to this track; only the head learns from it | Details that the generic features do not encode cannot be recovered by the head |
+| Setup | Perception and controller settings were tuned for one track and one robot. The gate cluster was chosen by looking at cluster previews | A new setup needs retuned thresholds, offsets and speeds, and a new gate cluster |
+| Camera | The pipeline expects a calibrated, rectified image. The reference robot camera configuration targets 20 fps | Other cameras need their own calibration |
+| Units | All errors are image-space values, not calibrated cross-track distances in metres | Errors cannot be read as centimetres from the lane centre |
+| Test set | 26 frames from 13 sessions, not bundled with this repository. The train, validation and test split is random within each session, so frames next to a test frame were seen in training | Scores may be slightly optimistic for a new track. Per-session differences of a few hundredths are noise. Others cannot repeat the scores without making their own labels |
+| Closed-loop evidence | Logged driving metrics exist for one normal-light run (67.7 px mean absolute lookahead error). Completion and border contacts were not labelled. The lap times, the absence of off-track events and the lights-off, dim and bright runs are team observations | These figures are not independently checkable |
+| No baseline | No lap time, centre error or off-track count exists here for the Part I detector on the same track | The project cannot claim to be faster or more accurate than Part I |
+
+---
+
+## Future work
+
+| Priority | Item | Why | Done when |
+|---|---|---|---|
+| 1 | Run the Part I classical detector on the same track and frames | Gives the missing baseline for the claim that DINOv2 helps | Same metrics for both detectors, with `eval_masks.py --pred-kind full` for the masks |
+| 2 | Record lights-off, dim and bright runs with lap markers, for example `scripts/record.sh --lighting dim --interactive-lap` (and `--lighting bright`) | The lighting tests and lap times are observations, not recordings | Lap time, valid-lane share and centre error for each lighting condition |
+| 3 | Build a larger test set in which whole sessions are held out from training | Removes the within-session leakage and gives tighter confidence in the scores | Hand-labelled frames from sessions never used for training, with scores per session |
+| 4 | Reduce latency, for example with FP16, TensorRT or a lower input resolution | Latency probably limits safe speed | Median image-to-command latency below the logged 348 ms |
+| 5 | Sharpen thin-line boundaries, for example with a lightweight refinement stage guided by colour or edges | Yellow recall is 0.75 because of the 14 px patch grid | Yellow recall above 0.75 with precision at or above 0.96 |
+| 6 | Choose the gate cluster automatically, for example by overlap with the colour-rule masks | The manual choice blocks use on a new track | The right cluster is found without inspection on a new session |
+| 7 | Measure cross-track error in metres, with floor markings or motion capture | All current errors are in image pixels | Error reported in centimetres and compared with the pixel error |
+| 8 | Add a small confidence output or temporal filtering to the lane state | Three of 26 labelled frames disagree on lane state | Fewer state mismatches on the labelled set, with no new off-track events |
+
+---
+
+## Licenses and credits
+
+- **DINOv2** by Meta AI, via the `facebook/dinov2-small` checkpoint (Apache-2.0). The bundled model card is in `src/dinov2_model/models/dinov2-small/`.
+- **TurtleBot3 AutoRace** by ROBOTIS (Apache-2.0): `turtlebot3_autorace_camera` and `turtlebot3_autorace_mission` build on it.
+- The `dinov2_model` package is licensed under MIT and Apache-2.0. See `src/dinov2_model/NOTICE`, `LICENSE-MIT` and `LICENSE-APACHE`; retain these when redistributing.
+
+Author: [Komal Dawood](https://github.com/komaldm)
