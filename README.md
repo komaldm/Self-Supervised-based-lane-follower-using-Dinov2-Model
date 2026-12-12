@@ -102,7 +102,7 @@ flowchart TB
     end
     subgraph R2["2 · Features and segmentation"]
         direction LR
-        D["Frozen DINOv2-small<br/>384-d features, 14×14 px patches"] --> E["Conv head<br/>background / yellow / white"]
+        D["DINOv2-small<br/>384-d features, 14×14 px patches"] --> E["Conv head<br/>background / yellow / white"]
         D --> F["k-means cluster gate<br/>keep cluster 4 only"]
         E --> G["Gated patch masks"]
         F --> G
