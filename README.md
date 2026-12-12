@@ -19,13 +19,16 @@ A self-supervised lane-following system developed and deployed on a physical Tur
 
 <p align="center">
   <a href="#-project-overview">Overview</a> •
-  <a href="#how-it-works">How it works</a> •
+  <a href="#repository-structure">Structure</a> •
+  <a href="#at-a-glance">At a glance</a> •
   <a href="#dataset">Dataset</a> •
+  <a href="#pipeline">Pipeline</a> •
+  <a href="#method">Method</a> •
   <a href="#results">Results</a> •
   <a href="#discussion">Discussion</a> •
   <a href="#installation">Installation</a> •
   <a href="#running-on-the-robot">Run</a> •
-  <a href="#training-your-own-head">Training</a> •
+  <a href="#training-the-head">Training</a> •
   <a href="#limitations">Limitations</a> •
   <a href="#future-work">Future work</a>
 </p>
@@ -36,30 +39,21 @@ A self-supervised lane-following system developed and deployed on a physical Tur
 
 ## 📌 Project Overview
 
-The robot has to follow a lane made of a **yellow** line on one side and a **white** line on the other. Colour thresholding breaks when the light changes, so this project uses DINOv2 patch features, which are largely insensitive to lighting, to find the lines instead.
+This project builds a complete perception-to-control pipeline for lane following on a **TurtleBot3 Burger**. The front camera is the only sensor. The robot drives around the lab track and stays between a **yellow** and a **white** line, including when the lighting changes.
 
-Key ideas:
+Part I solved the task with colour thresholds, which are sensitive to lighting. Part II replaces that detector with a frozen DINOv2 vision model that is trained on unlabeled dataset. The hand-labeled dataset (only 26 frames from each folder of the dataset) is used for performance evaluation purpose. The perception node publishes `/detect/lane` on the same 0–1000 scale as Part I, so the original AutoRace controller still accepts it.
 
-- **No hand labels for training.** DINOv2 features are clustered with k-means to find where the lane lines are. Colour rules inside that region produce pseudo-masks that train a small segmentation head. A small hand-labelled set is used only to score the results.
-- **Frozen backbone, light head.** DINOv2-small is never fine-tuned. Only a small convolutional head (three classes: background, yellow, white) is trained on top of its patch features.
-- **Cluster gate.** At inference, predictions are kept only on patches that the k-means model assigns to the line cluster (cluster 4). This suppresses false detections on the floor and background.
-- **Same ROS interface as Part I.** The node publishes `/detect/lane` on the original 0–1000 scale, so the original AutoRace controller can consume it directly. A stricter adaptive controller is included as well.
-- **Safe by default.** Perception never publishes motion commands. The controller starts in preview mode and only drives the motors when `dry_run:=false` is passed explicitly.
+The system covers the usual stages of a mobile-robot navigation stack:
 
-### At a glance
-
-| Aspect | Result | Basis |
+| Stage | What it does here | Where |
 |---|---|---|
-| Hand labels used for training | 0 | Pseudo-masks from DINOv2 clusters and colour rules |
-| Trainable / frozen parameters | 345,219 (head) / 22,056,576 (backbone) | Counted from the architecture and checkpoint |
-| Mean lap time | 38.9 s over 3 laps (37 to 40 s per lap) | Team-timed, not logged |
-| Off-track events | None observed | Team observation, not logged |
-| Lighting | Same behaviour with lights on, lights off, dim light and extremely bright light | Lights on and off scored; dim and bright observed |
-| Segmentation F1 (yellow / white) | 0.84 / 0.88 | 26 hand-labelled frames, 2.5 % tolerance |
-| Lane-centre error | 5.3 px mean (0.7 % of image width) | 25 hand-labelled frames |
-| Detector throughput | 28.00 FPS (FP32, RTX A4000) | Offline benchmark on 12 inputs |
+| Sensing and calibration | Front camera, calibrated and rectified before use | `turtlebot3_autorace_camera` |
+| Perception | A frozen DINOv2 backbone and a small head find the yellow and white lines | [Method](#method) |
+| Lane geometry | The line masks become a lane centre line and a lookahead error | [Method](#method) |
+| Control | An adaptive PD controller turns the error into linear and angular velocity on `/cmd_vel` | [Adaptive controller](#adaptive-controller) |
+| Middleware | Separate ROS 2 nodes for perception, control and viewing, connected by topics | [ROS interface](#ros-interface) |
+| Safety and timing | Stale-frame checks, speed limits and a preview mode that is on by default | [Adaptive controller](#adaptive-controller) |
 
-Details and limits are in [Results](#results), [Discussion](#discussion) and [Limitations](#limitations).
 
 ---
 
@@ -81,7 +75,6 @@ Details and limits are in [Results](#results), [Discussion](#discussion) and [Li
 │   │   ├── models/                 DINOv2-small, teacher head, baseline head, k-means centres
 │   │   ├── tools/                  Offline check, benchmarking, latency, recording
 │   │   ├── docs/live_evaluation.txt
-│   │   └── test/                   Unit tests and small fixtures
 │   └── turtlebot3_autorace/
 │       ├── turtlebot3_autorace_mission/   Adaptive and original lane controllers
 │       └── turtlebot3_autorace_camera/    Camera calibration and rectification
@@ -92,72 +85,20 @@ The two helper packages come from the ROBOTIS [turtlebot3_autorace](https://gith
 
 ---
 
-## How it works
+## At a glance
 
-```mermaid
-flowchart TB
-    subgraph R1["1 · Capture and crop"]
-        direction LR
-        A["📷 Camera"] --> B["Rectified image<br/>/camera/image_rect/compressed"] --> C["Crop top 40 %<br/>resize to 560 px wide"]
-    end
-    subgraph R2["2 · Features and segmentation"]
-        direction LR
-        D["DINOv2-small<br/>384-d features, 14×14 px patches"] --> E["Conv head<br/>background / yellow / white"]
-        D --> F["k-means cluster gate<br/>keep cluster 4 only"]
-        E --> G["Gated patch masks"]
-        F --> G
-        G --> H["Mask clean-up<br/>+ white-line refinement"]
-    end
-    subgraph R3["3 · Geometry and control"]
-        direction LR
-        I["Bilinear reconstruction<br/>to native-resolution masks"] --> J["Lane geometry<br/>boundary fits → centre line<br/>→ lookahead error"]
-        J -->|"/detect/lane<br/>/dinov3/lane_geometry"| L["Adaptive controller"]
-        L --> M["/cmd_vel"]
-    end
-    R1 --> R2 --> R3
+| Aspect | Result | Basis |
+|---|---|---|
+| Hand labels used for training | 0 | Pseudo-masks from DINOv2 clusters and colour rules |
+| Trainable / frozen parameters | 345,219 (head) / 22,056,576 (backbone) | Counted from the architecture and checkpoint |
+| Mean lap time | 38.9 s over 3 laps (37 to 40 s per lap) | Team-timed, not logged |
+| Off-track events | None observed | Team observation, not logged |
+| Lighting | Same behaviour with lights on, lights off, dim light and extremely bright light | Lights on and off scored; dim and bright observed |
+| Segmentation F1 (yellow / white) | 0.84 / 0.88 | 26 hand-labelled frames, 2.5 % tolerance |
+| Lane-centre error | 5.3 px mean (0.7 % of image width) | 26 hand-labelled frames |
+| Detector throughput | 28.00 FPS (FP32, RTX A4000) |
 
-    classDef frozen fill:#6A5ACD,color:#ffffff,stroke:#4B3F9E
-    classDef robot fill:#00AEEF,color:#ffffff,stroke:#0086B8
-    class D frozen
-    class A,M robot
-    style R1 fill:none,stroke:#8b949e,stroke-dasharray:4 4
-    style R2 fill:none,stroke:#8b949e,stroke-dasharray:4 4
-    style R3 fill:none,stroke:#8b949e,stroke-dasharray:4 4
-```
-### 1. Feature extraction
-
-`dinov2_model/lane_common.py` drops the top 40 % of the frame, resizes the crop to 560 px wide (height rounded to a multiple of 14), converts to ImageNet-normalised RGB and runs the frozen `facebook/dinov2-small` backbone (12 blocks, patch size 14, 384 features). The output is one feature vector per 14×14 patch. The backbone weights are verified against SHA256 hashes at load time. Inference runs on CUDA (FP32, optional FP16 autocast, optional CUDA-graph replay).
-
-### 2. Segmentation head and cluster gate
-
-`dinov2_model/head_model.py` defines the head: a 1×1 convolution (384→128), a 3×3 block, a dilated 3×3 block (dilation 2, so lines stay connected) and a 1×1 convolution to three classes. Each convolution block uses BatchNorm and ReLU.
-
-`dinov2_model/lane_detector.py` then L2-normalises the patch features and assigns each patch to its nearest k-means centre (k = 8, centres in `models/dino/kmeans.npz`). Predictions outside cluster 4 are set to background.
-
-![Effect of the cluster gate](assets/cluster_gate_ablation.png)
-
-*One dark-scene frame, raw head output with no clean-up: first without a gate, then with each of the 8 k-means clusters used as the gate. Gate 4 keeps the lane lines almost completely, gate 2 keeps part of them, and the other clusters keep little or nothing. Produced with `research/experiment2/src/check_gate.py`.*
-
-### 3. Mask clean-up
-
-- Connected blobs take their majority colour if at least 65 % pure; patch gaps are closed and blobs smaller than 3 patches are removed.
-- White-line refinement keeps white patches only where the white probability is ≥ 0.55, leads the other classes by ≥ 0.10 and lies inside the gate.
-- `mask_reconstruction.py` interpolates class probabilities (not labels) to the native image size, so masks are smooth rather than 14 px blocks. A connectivity-preserving step repairs splits caused by interpolation without adding detections the patch mask did not support.
-
-### 4. Lane geometry
-
-`lane_geometry.py` works on the lower 45 % of the image (`roi_y_start: 0.55`):
-
-- Each boundary is reduced to row-wise medians and fitted with robust local quadratics, so tight bends are followed.
-- Short gaps (up to 24 rows at 480 px height) are interpolated only when both sides are well supported. Long gaps are rejected.
-- **Both lines seen:** the centre is the midpoint, after a left/right ordering check.
-- **One line seen:** the centre is offset by 280 units from the visible line. `lane_width_memory.py` can reuse a recently measured lane width for up to 1 s, fading back to the fixed offset by 2 s. Only the width is remembered, never an old centre.
-- The centre at the lookahead row (80 % of image height) is published on a 0–1000 scale, where 500 is the image centre.
-- `yellow_side` (`left` or `right`) selects the track direction.
-
-### 5. Freshness and safety checks
-
-The node processes only the newest frame, rejects out-of-order or stale source timestamps (`maximum_source_age: 2.0` s), and suppresses lane output if another publisher exists on `/detect/lane`. Invalid frames publish an explicit invalid observation rather than a stale centre.
+Details and limits are in [Results](#results), [Discussion](#discussion) and [Limitations](#limitations).
 
 ---
 
@@ -180,13 +121,106 @@ The data was recorded with the robot's front camera on the lab's TurtleBot3 Auto
 | Training labels | None. Pseudo-masks come from DINOv2 clusters and colour rules |
 | Evaluation labels | 26 hand-labelled frames, two per session, used only for scoring |
 
-Frames and recordings are not bundled with the repository (see [Training your own head](#training-your-own-head)).
+Frames and recordings are not bundled with the repository (see [Training the head](#training-the-head)).
+
+---
+
+## Pipeline
+
+From camera image to motor command. Purple marks the frozen network, blue marks the robot's input and output. Each stage is described in [Method](#method).
+
+```mermaid
+flowchart TB
+    subgraph R1["1 · Capture and crop"]
+        direction LR
+        A["📷 Camera"] --> B["Rectified image<br/>/camera/image_rect/compressed"] --> C["Crop top 40 %<br/>resize to 560 px wide"]
+    end
+    subgraph R2["2 · Features and segmentation"]
+        direction LR
+        D["Frozen DINOv2-small<br/>384-d features, 14×14 px patches"] --> E["Conv head<br/>background / yellow / white"]
+        D --> F["k-means cluster gate<br/>keep cluster 4 only"]
+        E --> G["Gated patch masks"]
+        F --> G
+        G --> H["Mask clean-up<br/>+ white-line refinement"]
+    end
+    subgraph R3["3 · Geometry and control"]
+        direction LR
+        I["Bilinear reconstruction<br/>to native-resolution masks"] --> J["Lane geometry<br/>boundary fits → centre line<br/>→ lookahead error"]
+        J -->|"/detect/lane<br/>/dinov3/lane_geometry"| L["Adaptive controller"]
+        L --> M["/cmd_vel"]
+    end
+    R1 --> R2 --> R3
+
+    classDef frozen fill:#6A5ACD,color:#ffffff,stroke:#4B3F9E
+    classDef robot fill:#00AEEF,color:#ffffff,stroke:#0086B8
+    class D frozen
+    class A,M robot
+    style R1 fill:none,stroke:#8b949e,stroke-dasharray:4 4
+    style R2 fill:none,stroke:#8b949e,stroke-dasharray:4 4
+    style R3 fill:none,stroke:#8b949e,stroke-dasharray:4 4
+```
+
+---
+
+## Method
+
+Each stage of the [pipeline](#pipeline) is described here.
+
+### 1. Feature Extraction
+
+`dinov2_model/lane_common.py` processes the camera images and extracts visual features using a pretrained **DINOv2-Small** model.
+
+- Removes the top 40% of each image to focus on the road and lane markings.
+- Resizes and prepares the remaining image for DINOv2.
+- Extracts 384 visual features from each 14×14 image patch.
+- Verifies the pretrained model weights using SHA256.
+- Uses GPU acceleration (CUDA) for faster image processing.
+
+### 2. Segmentation Head and Cluster Gate
+
+The lane detection system uses two main components:
+
+**Lane Segmentation (`dinov2_model/head_model.py`)**
+- Reduces the extracted features from 384 to 128.
+- Uses convolution layers to examine neighboring patches and identify lane markings.
+- Predicts three classes for image segmentation.
+
+![Effect of the cluster gate](assets/cluster_gate_ablation.png)
+
+*Comparison of lane predictions with and without cluster filtering in a low-light image. Cluster 4 preserves most lane markings, while other clusters remove more lane information. Generated using `research/experiment2/src/check_gate.py`.*
+
+### 3. Mask Clean-up
+
+After detecting the lanes, the system cleans the predictions to make lane markings clearer and more continuous.
+
+- **K-Means Clustering:** Groups similar image patches into 8 clusters. Cluster 4 is used to keep lane predictions, while predictions from other clusters are removed.
+- **Colour Correction:** Groups connected patches and assigns the main lane colour (yellow or white) when at least 65% of the patches agree.
+- **Noise Removal:** Fills small gaps between lane patches and removes isolated regions smaller than 3 patches.
+- **White Lane Filtering:** Keeps white lane predictions only when confidence is at least 55%, is 10% higher than the other classes, and passes the cluster filter.
+- **Smooth Lane Masks:** `mask_reconstruction.py` converts patch predictions into smooth, full-size images and repairs small breaks without introducing new lane detections.
+
+### 4. Lane Geometry
+
+`lane_geometry.py` uses the lower 45% of the camera image to calculate the lane center and guide the robot.
+
+- **Lane Boundary Detection:** Detects yellow and white lane boundaries and follows their curves, including sharp turns.
+- **Gap Handling:** Fills small gaps in lane markings (up to 24 image rows) when enough information is available. Larger gaps are ignored.
+- **Both Lanes Visible:** Calculates the lane center as the midpoint between the two boundaries.
+- **One Lane Visible:** Estimates the lane center using a fixed distance of 280 units from the visible boundary.
+- **Lane Width Memory:** `lane_width_memory.py` temporarily remembers the last measured lane width for up to 1 second. It gradually returns to the fixed distance by 2 seconds if both boundaries remain unavailable.
+- **Lane Center Output:** Calculates the lane center at 80% of the image height and converts it to a 0–1000 scale, where 500 represents the image center.
+- **Track Direction:** Uses `yellow_side` (`left` or `right`) to select the track direction.
+
+
+### 5. Freshness and safety checks
+
+The node processes only the newest frame, rejects out-of-order or stale source timestamps (`maximum_source_age: 2.0` s), and suppresses lane output if another publisher exists on `/detect/lane`. Invalid frames publish an explicit invalid observation rather than a stale centre.
 
 ---
 
 ## Results
 
-The results cover segmentation scores on 26 hand-labelled frames, lighting tests on the robot, team-timed laps and one fully logged hardware run. The dim-light and bright-light runs were observed but not recorded (see [Limitations](#limitations)).
+The results cover segmentation scores on 26 hand-labelled frames, lighting tests on the robot, team-timed laps and one fully logged hardware run.
 
 ### Live lane tracking
 
@@ -194,19 +228,33 @@ The results cover segmentation scores on 26 hand-labelled frames, lighting tests
 
 *Three-panel view from `presentation.launch.py` (normal lighting): camera, segmentation (yellow and white boundary) and lane tracking. The green curve is the estimated lane centre, the dashed line is the image-centre target, and the HUD shows the signed image error, the commanded speed and the valid-lane rate. In this frame the error is +9 px, the command 0.20 m/s and the lane rate 16.4 FPS.*
 
-### Labels and pseudo-masks
 
-![Label-free patch masks across sessions](assets/pseudo_label_overview.png)
+### Live Lane Tracking
 
-*First frame of each recording session next to its label-free patch mask (yellow and white), made by `dino_lines.py` from the DINOv2 line cluster. Sessions cover lights on and off, both driving directions and several recording setups. The masks are noisy in places. Pseudo-masks of this kind (or the colour-refined teacher masks built on the same cluster) are the training targets, which is why training uses the augmentation and consistency loss described in [Training your own head](#training-your-own-head).*
+![Camera, segmentation and lane tracking panels](assets/lane_tracking_example.jpg)
+
+*Real-time lane tracking under normal lighting conditions, showing three views:*
+
+- **Camera View:** Original image captured by the TurtleBot3 camera.
+- **Lane Segmentation:** Detected yellow and white lane boundaries.
+- **Lane Tracking:** The green curve shows the estimated lane center, while the dashed line represents the image center.
+- **Performance Information:** Displays the lane-center error (+9 pixels), robot speed (0.20 m/s), and lane detection rate (16.4 FPS).
+
 
 ![Hand-labelled evaluation frames](assets/hand_labelled_eval_frames.jpg)
 
 *Hand-labelled evaluation frames from the same sessions (yellow: yellow line, magenta: white line), made with `label_eval.py`. They are used only for scoring, never for training.*
 
-### Segmentation accuracy
+### Segmentation Accuracy
 
-The deployed teacher head (`models/head_teacher`) was scored on 26 hand-labelled frames, two from each of 13 sessions. `research/experiment2/src/eval_pipeline.py` runs the same `LaneDetector` as the ROS node and scores the masks inside the controller's region of interest (the lower 45 % of the image). The two earlier stages, the head alone with and without the cluster gate, were scored with `train_head_gate.py predict` and `eval_masks.py` over the lower 60 % kept by the training crop, so the rows are close but not exactly comparable.
+The trained teacher model (`models/head_teacher`) was evaluated using **26 manually labeled images**, with 2 images selected from each of the 13 recording sessions.
+
+- **Model Evaluation:** The complete lane detection pipeline (`LaneDetector`) was evaluated using `research/experiment2/src/eval_pipeline.py`, the same pipeline used by the ROS2 node.
+- **Evaluation Region:** Segmentation accuracy was measured in the lower 45% of each image, which is the area used for lane tracking.
+- **K-Means Cluster Filtering:** Cluster 4 was used to keep relevant lane predictions and remove unwanted background regions.
+- **Evaluation Scripts:** `train_head_gate.py predict` and `eval_masks.py` were used to evaluate the segmentation head with cluster filtering over the lower 60% of the image.
+
+
 
 | Metric | Definition |
 |---|---|
@@ -344,8 +392,8 @@ The camera stream is 800 × 600 px. All errors are in image pixels at the lookah
 
 | Strength | Why it matters here | Shown in |
 |---|---|---|
-| No hand labels for training | Clusters of patch features find the line region and colour rules turn it into pseudo-masks, so nobody has to draw masks | [Dataset](#dataset), [Training your own head](#training-your-own-head) |
-| Very small trainable part | Only the head learns: 345,219 parameters, 1.6 % of the 22,056,576 frozen backbone parameters | [Training your own head](#training-your-own-head) |
+| No hand labels for training | Clusters of patch features find the line region and colour rules turn it into pseudo-masks, so nobody has to draw masks | [Dataset](#dataset), [Training the head](#training-the-head) |
+| Very small trainable part | Only the head learns: 345,219 parameters, 1.6 % of the 22,056,576 frozen backbone parameters | [Training the head](#training-the-head) |
 | Semantic gate | The k-means cluster separates lane paint from floor and background and removes most false lines | [Segmentation accuracy](#segmentation-accuracy) |
 | High precision | Few false lines reach the geometry, so the lane centre stays stable | [Segmentation accuracy](#segmentation-accuracy) |
 | Consistent behaviour in different lighting | Lights on, lights off, dim light and extremely bright light gave the same behaviour | [Robustness to lighting](#robustness-to-lighting) |
@@ -405,7 +453,7 @@ Then install PyTorch with CUDA support:
 To reuse an existing environment:
 
 ```bash
-export DINO_PYTHON=/absolute/path/to/your/environment/bin/python
+export DINO_PYTHON=/path/to/environment/bin/python
 ```
 
 **2. ROS dependencies.** The requirements files do not install ROS packages. Install those declared in the `package.xml` files separately (for example `rqt_image_view`, `image_proc`, `image_transport`, `cv_bridge`).
@@ -539,148 +587,67 @@ Located in `src/turtlebot3_autorace/turtlebot3_autorace_mission/`:
 | File | Role |
 |---|---|
 | `control_lane_adaptive.py` | ROS node: topics, motor-ownership checks, status |
-| `adaptive_lane.py` | Pure steering and speed policy (`AdaptiveSettings`, `AdaptiveLane`) |
+| `adaptive_lane.py` | Steering and speed policy |
 | `launch/control_lane_adaptive.launch.py` | Launch file; every setting is a launch argument |
 | `control_lane.py`, `control_lane.launch.py` | Original AutoRace controller, kept for comparison |
 
-**Steering.** A proportional-derivative law acts on the lookahead error, with a filtered error rate, a short prediction term, a near-row correction and preview terms (image bend and heading) taken from the centre-line samples in `/dinov3/lane_geometry`. Gains grow with turn risk.
+The controller reads `/dinov3/lane_geometry` and publishes `/cmd_vel`. A PD law steers on the lookahead error, and speed is limited by turn risk, image latency and distance to the lane border, up to 0.22 m/s. The robot stops when the lane is lost.
 
-**Speed.** Speed is the minimum of several limits: a schedule that blends from `cruise_speed` to `turn_speed` with turn risk, wheel speed, angular speed, lateral acceleration, image latency, single-boundary and partial-preview caps, and a near-border cap. Acceleration is rate-limited.
-
-**Guards.**
-
-- Output is zero when the lane is stale (`lane_timeout` 0.35 s), the source image is older than 0.8 s, the error reaches `stop_error` (400 units) or an external limit is zero.
-- A lane dropout shorter than `dropout_grace` (0.16 s) is bridged at reduced speed; anything longer stops the robot.
-- It refuses to drive if another publisher exists on `/cmd_vel`, if there is not exactly one TurtleBot motor subscriber, or if more than one geometry publisher is present.
-- A latched emergency stop is available on `/control/adaptive_emergency_stop` (`std_msgs/Bool`).
-- Zero commands are published on shutdown.
-
-**Topics:**
-
-| Topic | Type | Meaning |
-|---|---|---|
-| `/dinov3/lane_geometry` | in, `String` | Lane geometry from perception |
-| `/odom` | in, `Odometry` | Measured speed for status |
-| `/control/max_vel` | in, `Float64` | Optional external speed limit |
-| `/avoid_active` | in, `Bool` | Pauses lane following during obstacle avoidance |
-| `/control/adaptive_preview_cmd_vel` | out, `Twist` | Command that would be sent (always published) |
-| `/cmd_vel` | out, `Twist` | Motor command, only with `dry_run:=false` |
-| `/control/adaptive_lane_status` | out, `String` (JSON) | Detailed controller state |
-| `/control/adaptive_lane_summary` | out, `String` | One-line summary |
-
-The original AutoRace controller can also consume `/detect/lane` directly:
-
-```bash
-ros2 launch turtlebot3_autorace_mission control_lane.launch.py
-```
-
-This command can move the robot immediately and does not stop if perception stops. Use it only under supervision. Speed profiles of the original controller are described in `src/turtlebot3_autorace/turtlebot3_autorace_mission/README_speed_control.md`.
+**Safe by default.** Perception never publishes motion commands. The controller starts in preview mode, publishes to `/control/adaptive_preview_cmd_vel` and sends commands to the motors only when started with `dry_run:=false`.
 
 ---
 
-## Training your own head
+## Training the head
 
-The training pipeline lives in `research/experiment2/src/`. The scripts import `lane_common`, so run them from `research/experiment2`. Frames and data are not bundled (`research/experiment2/data/` is git-ignored); bring your own recordings.
+The pipeline is in `research/experiment2/src/` and runs from `research/experiment2`. Recordings are not included in the repository.
 
 ```bash
 cd research/experiment2
 pip install -r requirements.txt   # rosbags, opencv-python, numpy, scikit-learn, torch, transformers
 ```
 
-**1. Extract frames from bags.** Each bag becomes one session, usually one lighting condition. ROS 1 and ROS 2 bags are supported, with no ROS install required:
+**1. Extract frames** from ROS bags (one bag per session):
 
 ```bash
 python src/extract_frames.py --bags bags/day bags/night --out data/frames --hz 3
 ```
 
-**2. Split** each session's frames randomly into train, validation and test (70 / 20 / 10, fixed seed). The output keeps one sub-folder per session, which the later scripts expect:
+**2. Split** each session into train, validation and test (70 / 20 / 10, fixed seed):
 
 ```bash
 python src/split_dataset.py data/frames dataset
 ```
 
-**3. Cluster DINOv2 patch features** across all sessions, without labels, and look at the preview images to find the cluster that follows the lane lines (cluster 4 in the shipped model):
+**3. Cluster** DINOv2 patch features without labels, then pick the cluster that follows the lane lines (cluster 4 in the shipped model):
 
 ```bash
 python src/dino_cluster.py --frames dataset/train --out data/dino --k 8
 ```
 
-**4. Make pseudo-masks.** Inside the line cluster, `teacher_masks.py` separates yellow from white per pixel (CLAHE, Lab *b\** with an adaptive Otsu threshold for yellow, a top-hat of *L* for white). A colour is accepted only if it separates clearly from the rest, so a frame without a yellow line does not produce one. Then convert to patch masks:
+**4. Make pseudo-masks.** `teacher_masks.py` separates yellow and white inside the line cluster with colour rules, and `teacher_to_patches.py` converts the masks to the patch grid:
 
 ```bash
 python src/teacher_masks.py --frames dataset/train --kmeans data/dino --line-cluster 4 --out data/teacher_train
 python src/teacher_to_patches.py --masks data/teacher_train/masks --out data/teacher_train_patch
 ```
 
-A simpler, cluster-only alternative that needs no colour rules is `dino_lines.py`.
-
-**5. Train the head** on frozen backbone features:
+**5. Train the head** on frozen backbone features. Settings: 15 epochs, batch size 16, AdamW, learning rate 2e-3, label smoothing 0.1. Two degraded views of each frame must match the pseudo-mask and agree with each other (consistency loss). The last epoch is kept, with no checkpoint selection on the evaluation frames.
 
 ```bash
 python src/train_head_gate.py train --frames dataset/train --masks data/teacher_train_patch \
     --kmeans data/dino --out data/head
 ```
 
-Training uses two differently degraded views of every frame per step (exposure, gamma, contrast, colour cast, uneven shadows, noise, motion blur) plus left-right mirroring. Both views must match the pseudo-mask, and their predictions must agree with each other through a consistency loss. Other details: class-weighted cross-entropy with label smoothing 0.1, AdamW with a one-cycle schedule (lr 2e-3), 15 epochs, batch size 16 and hidden width 128 by default. The last epoch is kept, so the score is not tuned on the evaluation frames.
-
-**6. Predict and score:**
+**6. Predict and score** against the hand-labelled frames, which are used for scoring only:
 
 ```bash
+python src/label_eval.py --frames dataset/test --out data/gt
 python src/train_head_gate.py predict --head data/head/head.pt --frames dataset/test \
     --out data/head_test/masks --gate-kmeans data/dino --gate-cluster 4
 python src/eval_masks.py --gt data/gt --pred data/head_test/masks --pred-kind patch --roi-top 0.4
 ```
 
-`eval_masks.py` reports tolerant precision, recall and F1 per colour, plus how often yellow and white are swapped. For ground truth, label a few dozen frames by clicking along the lines with `python src/label_eval.py --frames dataset/test --out data/gt`. Never train on these frames.
-
-`check_gate.py` shows one frame with the gate off and with each cluster used as the gate, which helps when choosing the line cluster. `train_head.py` is the same training script without the gate option.
-
-**7. Deploy.** Copy `head.pt` and the `data/dino` folder into `src/dinov2_model/models/`, update `head`, `head_sha256` and `gate_kmeans` in `config/dinov2_model.yaml`, and add the new hashes to `models/provenance.json`. The node refuses to start if the head checksum does not match.
-
-Files named `*_old.py` and `*_gate.py` in `research/experiment2/src/` are earlier variants kept for reference. `main.py` is an IDE scaffold, not an entry point.
-
----
-
-## Evaluation and recording
-
-A separate, read-only recorder logs a lap without sending any motion command:
-
-```bash
-bash scripts/record.sh --lighting normal --live-plot --interactive-lap --stop-at-finish --seconds 120
-```
-
-Press Enter in the recorder terminal at the start and again at the finish line. It exports a recording, a three-panel video, CSV tables and plots (centre error, speed, timestamp age, frame rates). `--lighting` takes `normal`, `dim` or `bright` and is an operator label, not something measured from the image. Details are in `src/dinov2_model/docs/live_evaluation.txt`.
-
-Recordings are written to `presentation/recordings/`, which is git-ignored.
-
-To score the full perception pipeline (not just the head) on the hand-labelled frames, run `eval_pipeline.py` from `research/experiment2`. It needs only the Python code and model files of this repository, not a ROS installation:
-
-```bash
-cd research/experiment2
-python src/eval_pipeline.py --gt data/gt --frames dataset/test \
-    --package-src ../../src/dinov2_model \
-    --csv pipeline_scores.csv --frames-csv pipeline_frames.csv
-```
-
-It prints tolerant precision, recall and F1, strict and dilated IoU, the yellow/white swap rate, the lane-centre error against a centre derived from the hand labels, and the lane-state agreement. `--no-gate` switches the cluster gate off, and `--head` selects another checkpoint. `pipeline_frames.csv` lists the per-frame centre errors and states, which helps to find the frames behind a lane-state mismatch.
-
----
-
-## Tests
-
-```bash
-PYTHONDONTWRITEBYTECODE=1 python3 -m pytest src/dinov2_model/test -q
-PYTHONDONTWRITEBYTECODE=1 python3 -m pytest src/turtlebot3_autorace/turtlebot3_autorace_mission/test -q
-```
-
-The ROS integration test is skipped by default. To run it in an isolated ROS domain:
-
-```bash
-ROS_DOMAIN_ID=173 ROS_LOCALHOST_ONLY=1 DINOV2_ROS_TESTS=1 \
-  python3 -m pytest src/dinov2_model/test/test_ros_integration.py -q
-```
-
-No test moves the robot.
+**7. Deploy.** Copy `head.pt` and `data/dino/` into `src/dinov2_model/models/`, update `head`, `head_sha256` and `gate_kmeans` in `config/dinov2_model.yaml`, and add the new hashes to `models/provenance.json`. The node refuses to start if the head checksum does not match.
 
 ---
 
@@ -723,5 +690,3 @@ No test moves the robot.
 - **DINOv2** by Meta AI, via the `facebook/dinov2-small` checkpoint (Apache-2.0). The bundled model card is in `src/dinov2_model/models/dinov2-small/`.
 - **TurtleBot3 AutoRace** by ROBOTIS (Apache-2.0): `turtlebot3_autorace_camera` and `turtlebot3_autorace_mission` build on it.
 - The `dinov2_model` package is licensed under MIT and Apache-2.0. See `src/dinov2_model/NOTICE`, `LICENSE-MIT` and `LICENSE-APACHE`; retain these when redistributing.
-
-Author: [Komal Dawood](https://github.com/komaldm)
