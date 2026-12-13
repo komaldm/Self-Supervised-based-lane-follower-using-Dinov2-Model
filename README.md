@@ -447,6 +447,22 @@ The controller reads `/dinov3/lane_geometry` and publishes `/cmd_vel`. A PD law 
 
 The code is in `src/turtlebot3_autorace/turtlebot3_autorace_mission/`.
 
+---
+
+## 🎥 Demo Video
+
+The following video demonstrates the proposed self-supervised lane-following system deployed on a physical **TurtleBot3 Burger**. It showcases real-time DINOv2-based lane segmentation, lane-centre estimation, and adaptive motion control during autonomous navigation on the AutoRace track.
+
+<p align="center">
+  <video src="assets/demo_video.mp4" controls width="800"></video>
+</p>
+
+<p align="center">
+  <em>Real-world demonstration of autonomous lane following using DINOv2 and ROS2 Humble.</em>
+</p>
+
+[▶ Watch the demo video](assets/autorace_part2-compressed.mp4)
+
 
 ---
 
