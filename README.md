@@ -324,9 +324,18 @@ Besides the scored sessions, the system was run on the robot with the lab lights
 
 Lap times and the absence of off-track events come from the team's own timing and observation. No lap markers were set in the logged run below, so these figures are not backed by a recording.
 
+## 🎥 Demo Video
 
-## RECORDED VIDEO HERE
+The following video demonstrates the proposed self-supervised lane-following system deployed on a physical **TurtleBot3 Burger**. It showcases real-time DINOv2-based lane segmentation, lane-centre estimation, and adaptive motion control during autonomous navigation on the AutoRace track.
 
+<p align="center">
+  <video src="assets/demo_video.mp4" controls width="800"></video>
+</p>
+
+<p align="center">
+  <em>Real-world demonstration of autonomous lane following using DINOv2 and ROS2 Humble.</em>
+</p>
+https://github.com/user-attachments/assets/30429395-f1fe-443a-8167-04c5326e52c2
 ---
 
 ## Discussion
@@ -446,24 +455,6 @@ The controller reads `/dinov3/lane_geometry` and publishes `/cmd_vel`. A PD law 
 **Safe by default.** Perception never publishes motion commands. The controller starts in preview mode and sends commands to the motors only when started with `dry_run:=false`.
 
 The code is in `src/turtlebot3_autorace/turtlebot3_autorace_mission/`.
-
----
-
-## 🎥 Demo Video
-
-The following video demonstrates the proposed self-supervised lane-following system deployed on a physical **TurtleBot3 Burger**. It showcases real-time DINOv2-based lane segmentation, lane-centre estimation, and adaptive motion control during autonomous navigation on the AutoRace track.
-
-<p align="center">
-  <video src="assets/demo_video.mp4" controls width="800"></video>
-</p>
-
-<p align="center">
-  <em>Real-world demonstration of autonomous lane following using DINOv2 and ROS2 Humble.</em>
-</p>
-
-
-https://github.com/user-attachments/assets/30429395-f1fe-443a-8167-04c5326e52c2
-
 
 ---
 
