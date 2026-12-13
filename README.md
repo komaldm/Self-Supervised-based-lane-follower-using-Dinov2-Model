@@ -324,6 +324,8 @@ Besides the scored sessions, the system was run on the robot with the lab lights
 
 Lap times and the absence of off-track events come from the team's own timing and observation. No lap markers were set in the logged run below, so these figures are not backed by a recording.
 
+---
+
 ## 🎥 Demo Video
 
 The following video demonstrates the proposed self-supervised lane-following system deployed on a physical **TurtleBot3 Burger**. It showcases real-time DINOv2-based lane segmentation, lane-centre estimation, and adaptive motion control during autonomous navigation on the AutoRace track.
@@ -335,9 +337,9 @@ The following video demonstrates the proposed self-supervised lane-following sys
 <p align="center">
   <em>Real-world demonstration of autonomous lane following using DINOv2 and ROS2 Humble.</em>
 </p>
-https://github.com/user-attachments/assets/30429395-f1fe-443a-8167-04c5326e52c2
----
 
+---
+ https://github.com/user-attachments/assets/30429395-f1fe-443a-8167-04c5326e52c2
 ## Discussion
 
 ### Where DINOv2 helps
