@@ -324,26 +324,8 @@ Besides the scored sessions, the system was run on the robot with the lab lights
 
 Lap times and the absence of off-track events come from the team's own timing and observation. No lap markers were set in the logged run below, so these figures are not backed by a recording.
 
-### One recorded run (normal lighting)
 
-A 60 s run recorded with `scripts/record.sh`. The recorder is read-only and sends no motion commands. Lighting is an operator label, not measured. No lap markers were set, so lap time, completion and border contacts were not recorded.
-
-| Metric | Value |
-|---|---|
-| Duration | 60.0 s |
-| Camera rate at the model input | 25.6 FPS |
-| Frames processed | 17.0 FPS |
-| Valid lane estimates published | 15.2 FPS |
-| Median neural compute rate | 22.1 FPS |
-| Frames with a valid lane | 89.2 % (913 of 1023) |
-| Valid frames by state: both lines / yellow only / white only | 574 / 196 / 143 |
-| Speed limit | 0.22 m/s |
-## VIDEO HERE
-
-
-![Centre error, speed and latency over the run](assets/run_normal_lighting_performance.png)
-
-*Top: signed lookahead error, with shading for yellow-only (amber), white-only (blue) and lane-lost (grey) intervals. Middle: commanded and wheel-odometry speed. Bottom: image-to-command latency. The controller was started before the robot was on the track, and the robot was then placed on the line by hand (operator note, not logged). For about the first 7.5 s almost no valid lane was found (6 of 114 frames) and the commanded speed stayed near zero. The robot started driving as soon as the line was visible. The odometry spike above 1 m/s in the first second is a start-up artefact of the wheel odometry: the controller never commands more than 0.22 m/s. The 89.2 % includes the first 7.5 s, while the robot was being placed on the track.*
+## RECORDED VIDEO HERE
 
 ---
 
