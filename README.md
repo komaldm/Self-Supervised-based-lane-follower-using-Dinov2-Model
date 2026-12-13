@@ -461,7 +461,8 @@ The following video demonstrates the proposed self-supervised lane-following sys
   <em>Real-world demonstration of autonomous lane following using DINOv2 and ROS2 Humble.</em>
 </p>
 
-[▶ Watch the demo video](assets/autorace_part2-compressed.mp4)
+
+https://github.com/user-attachments/assets/30429395-f1fe-443a-8167-04c5326e52c2
 
 
 ---
